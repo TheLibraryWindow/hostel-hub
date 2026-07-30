@@ -1,0 +1,146 @@
+import {
+  announcements,
+  events,
+  getStayBundle,
+  recommendations,
+} from "@/data/demo/seed";
+import type { GuestHomeModel, WeatherSnapshot } from "@/lib/types";
+
+export const GUEST_SESSION_COOKIE = "hh_guest_stay";
+
+export function greetingForHour(date = new Date()): string {
+  const hour = date.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+export function nightsRemaining(checkOutIso: string, now = new Date()): number {
+  const checkout = new Date(checkOutIso);
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfCheckout = new Date(checkout);
+  startOfCheckout.setHours(0, 0, 0, 0);
+  const diff = Math.ceil(
+    (startOfCheckout.getTime() - startOfToday.getTime()) / (1000 * 60 * 60 * 24),
+  );
+  return Math.max(0, diff);
+}
+
+export function formatTime(iso: string, timeZone = "Europe/Madrid"): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(iso));
+}
+
+export function formatDayTime(iso: string, timeZone = "Europe/Madrid"): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(iso));
+}
+
+export function formatStayDate(iso: string, timeZone = "Europe/Madrid"): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone,
+  }).format(new Date(iso));
+}
+
+export function mapsSearchUrl(address: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+}
+
+export function formatPrice(amount: number, currency: string): string {
+  if (amount === 0) return "Free";
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+/** True when the event starts on the same local calendar day as `now` (demo “today”). */
+export function isSameLocalDay(iso: string, now = new Date()): boolean {
+  const d = new Date(iso);
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  );
+}
+
+/** Friday noon through Sunday night of the current / imminent weekend (local time). */
+export function isThisWeekend(iso: string, now = new Date()): boolean {
+  const eventDate = new Date(iso);
+  const day = now.getDay(); // 0 Sun … 6 Sat
+  const friday = new Date(now);
+  if (day === 6) friday.setDate(now.getDate() - 1);
+  else if (day === 0) friday.setDate(now.getDate() - 2);
+  else friday.setDate(now.getDate() + (5 - day));
+  friday.setHours(12, 0, 0, 0);
+  const sundayEnd = new Date(friday);
+  sundayEnd.setDate(friday.getDate() + 2);
+  sundayEnd.setHours(23, 59, 59, 999);
+  return eventDate >= friday && eventDate <= sundayEnd;
+}
+
+export function demoWeather(): WeatherSnapshot {
+  return {
+    label: "Madrid",
+    temperatureC: 28,
+    condition: "Clear and warm",
+    isDemo: true,
+  };
+}
+
+export function buildGuestHome(stayId: string): GuestHomeModel | null {
+  const bundle = getStayBundle(stayId);
+  if (!bundle) return null;
+
+  const { stay, hostel, traveller, room, bed } = bundle;
+  const now = new Date();
+
+  const announcement =
+    announcements.find(
+      (a) =>
+        a.hostelId === hostel.id &&
+        new Date(a.startsAt) <= now &&
+        new Date(a.endsAt) >= now,
+    ) ?? null;
+
+  const nextEvent =
+    events
+      .filter((e) => e.hostelId === hostel.id && new Date(e.startsAt) >= now)
+      .sort(
+        (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+      )[0] ?? null;
+
+  const featuredRecommendation =
+    recommendations.find((r) => r.hostelId === hostel.id && r.featured) ??
+    recommendations.find((r) => r.hostelId === hostel.id) ??
+    null;
+
+  return {
+    stay,
+    traveller,
+    hostel,
+    room,
+    bed,
+    announcement,
+    nextEvent,
+    featuredRecommendation,
+    weather: demoWeather(),
+    nightsRemaining: nightsRemaining(stay.checkOut),
+    greeting: greetingForHour(),
+  };
+}
