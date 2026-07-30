@@ -121,7 +121,7 @@ export function HouseRewardRail({
           <p className="mt-1 type-body-sm font-medium text-text-primary">
             {complete
               ? "All stamps collected"
-              : `Open keys to stamp · ${earned}/${total}`}
+              : `Browse the guide to stamp · ${earned}/${total}`}
           </p>
         </div>
         <Link

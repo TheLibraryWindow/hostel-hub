@@ -60,7 +60,7 @@ export default async function StaffOverviewPage() {
               <p className="staff-kicker">Guest app</p>
               <h3 className="staff-title">Appearance</h3>
               <p className="staff-lead">
-                Brand colour, hostel name on open, bubbles on/off.
+                Colour sets, hostel name, passport & wheel toggles.
               </p>
             </Link>
             <Link href="/staff/house" className="staff-mega__card">
