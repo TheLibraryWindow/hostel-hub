@@ -73,6 +73,21 @@ export interface Traveller {
   languages: string[];
   homeCity?: string;
   avatarUrl?: string;
+  bio?: string;
+  interests?: string[];
+}
+
+/** Stay-scoped social post — never includes room or bed identifiers. */
+export type MeetPostKind = "looking-for" | "hangout" | "offer" | "tip";
+
+export interface MeetPost {
+  id: string;
+  hostelId: string;
+  stayId: string;
+  authorTravellerId: string;
+  kind: MeetPostKind;
+  body: string;
+  createdAt: string;
 }
 
 export interface Stay {

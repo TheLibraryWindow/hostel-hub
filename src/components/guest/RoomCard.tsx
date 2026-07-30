@@ -27,7 +27,7 @@ export function RoomCard({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="type-label text-accent-peach/90">Room card</p>
-            <h2 className="mt-1.5 font-[family-name:var(--font-fraunces)] text-xl tracking-tight text-text-inverse sm:text-2xl">
+            <h2 className="mt-1.5 font-[family-name:var(--font-syne)] text-xl tracking-tight text-text-inverse sm:text-2xl">
               {hostel.name}
             </h2>
           </div>

@@ -4,26 +4,28 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const items = [
-  { href: "/guest", label: "Home", match: (p: string) => p === "/guest" },
   {
-    href: "/guest/stay",
-    label: "Stay",
-    match: (p: string) => p.startsWith("/guest/stay"),
+    href: "/guest",
+    label: "House",
+    match: (p: string) => p === "/guest",
   },
   {
-    href: "/guest/explore",
-    label: "Explore",
-    match: (p: string) => p.startsWith("/guest/explore"),
+    href: "/guest/out",
+    label: "Out",
+    match: (p: string) =>
+      p.startsWith("/guest/out") ||
+      p.startsWith("/guest/explore") ||
+      p.startsWith("/guest/events"),
   },
   {
-    href: "/guest/events",
-    label: "Events",
-    match: (p: string) => p.startsWith("/guest/events"),
+    href: "/guest/meet",
+    label: "People",
+    match: (p: string) => p.startsWith("/guest/meet"),
   },
   {
     href: "/guest/you",
     label: "You",
-    match: (p: string) => p.startsWith("/guest/you") || p.startsWith("/guest/meet"),
+    match: (p: string) => p.startsWith("/guest/you"),
   },
 ] as const;
 
@@ -42,32 +44,26 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
   };
 
   switch (name) {
-    case "Home":
+    case "House":
       return (
         <svg {...common}>
           <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z" />
         </svg>
       );
-    case "Stay":
-      return (
-        <svg {...common}>
-          <path d="M4 19V8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5V19" />
-          <path d="M2 19h20" />
-          <path d="M8 11h.01M12 11h.01M16 11h.01" />
-        </svg>
-      );
-    case "Explore":
+    case "Out":
       return (
         <svg {...common}>
           <circle cx="12" cy="12" r="8" />
           <path d="m10.5 10.5 5-1.5-1.5 5-5 1.5 1.5-5Z" />
         </svg>
       );
-    case "Events":
+    case "People":
       return (
         <svg {...common}>
-          <rect x="4" y="5" width="16" height="15" rx="2" />
-          <path d="M8 3v4M16 3v4M4 10h16" />
+          <path d="M8.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+          <path d="M15.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+          <path d="M3.5 19.5a5 5 0 0 1 10 0" />
+          <path d="M10.5 19.5a5 5 0 0 1 10 0" />
         </svg>
       );
     default:
@@ -80,36 +76,42 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
   }
 }
 
+/** Bottom dock on phone / phone-preview; side rail on wide desktop. */
 export function GuestMobileNav() {
   const pathname = usePathname();
 
+  const links = items.map((item) => {
+    const active = item.match(pathname);
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          className={`guest-nav__link${active ? " guest-nav__link--active" : ""}`}
+          aria-current={active ? "page" : undefined}
+        >
+          <NavIcon name={item.label} active={active} />
+          <span className="guest-nav__label">{item.label}</span>
+        </Link>
+      </li>
+    );
+  });
+
   return (
-    <nav
-      aria-label="Guest"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-surface-elevated/95 backdrop-blur-md"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
-    >
-      <ul className="mx-auto flex h-[4.5rem] w-full max-w-3xl items-stretch justify-between px-2 sm:px-4">
-        {items.map((item) => {
-          const active = item.match(pathname);
-          return (
-            <li key={item.href} className="flex-1">
-              <Link
-                href={item.href}
-                className={`flex h-full flex-col items-center justify-center gap-1 rounded-md transition-colors ${
-                  active ? "text-accent-primary" : "text-text-muted"
-                }`}
-                aria-current={active ? "page" : undefined}
-              >
-                <NavIcon name={item.label} active={active} />
-                <span className="text-[0.6875rem] font-medium tracking-wide">
-                  {item.label}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <>
+      <nav
+        aria-label="Guest chapters"
+        className="guest-nav guest-nav--rail"
+      >
+        <p className="guest-nav__brand">HostelHub</p>
+        <ul className="guest-nav__list">{links}</ul>
+      </nav>
+      <nav
+        aria-label="Guest chapters"
+        className="guest-nav guest-nav--dock"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
+        <ul className="guest-nav__list guest-nav__list--dock">{links}</ul>
+      </nav>
+    </>
   );
 }

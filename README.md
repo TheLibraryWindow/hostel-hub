@@ -16,16 +16,25 @@ Digital operating system for independent hostels, and a personal travel companio
 3. Choose **Guest access** / **Try the demo**
 4. Use hostel code `GARDEN-MAD` and PIN `482916` (pre-filled)
 
+## Demo reception access
+
+1. Open [http://localhost:3000/staff/access](http://localhost:3000/staff/access)
+2. Use hostel code `GARDEN-MAD` and staff PIN `719300` (pre-filled)
+3. Edit house content and publish announcements — guest Stay / Home pick up the demo changes
+
 Demo credentials are sample data only and are not a production security model.
 
 ## Current routes
 
 | Route | Purpose |
 |-------|---------|
-| `/` | Public entry / brand landing (foundation) |
+| `/` | Public entry / brand landing |
 | `/guest/access` | Guest PIN login |
 | `/guest` | Guest home |
 | `/guest/stay` | Stay essentials |
 | `/guest/explore` | City guide (demo content) |
 | `/guest/events` | Events list |
-| `/guest/you` | Guest profile shell |
+| `/guest/meet` | Stay-scoped Meet feed |
+| `/guest/you` | Traveller profile for the active stay |
+| `/staff/access` | Reception desk login |
+| `/staff` | Reception dashboard / house content |

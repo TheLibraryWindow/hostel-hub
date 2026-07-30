@@ -1,12 +1,13 @@
 import {
-  announcements,
   events,
   getStayBundle,
   recommendations,
 } from "@/data/demo/seed";
+import { getLiveAnnouncements, getLiveHostel } from "@/data/demo/staff-store";
 import type { GuestHomeModel, WeatherSnapshot } from "@/lib/types";
 
 export const GUEST_SESSION_COOKIE = "hh_guest_stay";
+export const STAFF_SESSION_COOKIE = "hh_staff_hostel";
 
 export function greetingForHour(date = new Date()): string {
   const hour = date.getHours();
@@ -54,6 +55,17 @@ export function formatStayDate(iso: string, timeZone = "Europe/Madrid"): string 
     year: "numeric",
     timeZone,
   }).format(new Date(iso));
+}
+
+export function formatRelativeTime(iso: string, now = new Date()): string {
+  const diffMs = now.getTime() - new Date(iso).getTime();
+  const mins = Math.round(diffMs / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
 }
 
 export function mapsSearchUrl(address: string): string {
@@ -107,16 +119,11 @@ export function buildGuestHome(stayId: string): GuestHomeModel | null {
   const bundle = getStayBundle(stayId);
   if (!bundle) return null;
 
-  const { stay, hostel, traveller, room, bed } = bundle;
+  const { stay, traveller, room, bed } = bundle;
+  const hostel = getLiveHostel(stay.hostelId) ?? bundle.hostel;
   const now = new Date();
 
-  const announcement =
-    announcements.find(
-      (a) =>
-        a.hostelId === hostel.id &&
-        new Date(a.startsAt) <= now &&
-        new Date(a.endsAt) >= now,
-    ) ?? null;
+  const announcement = getLiveAnnouncements(hostel.id, now)[0] ?? null;
 
   const nextEvent =
     events

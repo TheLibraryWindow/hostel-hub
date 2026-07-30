@@ -10,17 +10,12 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { EntryMethod } from "@/lib/types";
+import {
+  getHouseRewardState,
+  type StayBubbleId as BadgeBubbleId,
+} from "@/data/demo/badge-store";
 
-export type StayBubbleId =
-  | "doors"
-  | "bed"
-  | "checkout"
-  | "reception"
-  | "house"
-  | "wifi"
-  | "daily"
-  | "map"
-  | "emergency";
+export type StayBubbleId = BadgeBubbleId;
 
 export type StayOrbitData = {
   hostelName: string;
@@ -55,19 +50,35 @@ export type StayOrbitData = {
   emergencyContact: string;
 };
 
-type BubbleTone = "clay" | "sage" | "peach" | "lavender" | "sand" | "rose";
-type BubbleSize = "xl" | "lg" | "md" | "sm";
+export const STAY_SECTION_IDS: Record<StayBubbleId, string> = {
+  doors: "stay-doors",
+  bed: "stay-bed",
+  checkout: "stay-checkout",
+  reception: "stay-reception",
+  house: "stay-house",
+  wifi: "stay-wifi",
+  daily: "stay-daily",
+  map: "stay-map",
+  emergency: "stay-emergency",
+};
+
+type BubbleTone =
+  | "signal"
+  | "aqua"
+  | "jade"
+  | "sky"
+  | "lime"
+  | "ink"
+  | "amber"
+  | "coral"
+  | "alert";
 
 type BubbleDef = {
   id: StayBubbleId;
   label: string;
-  /** Compact peek while closed */
   peek: string;
-  size: BubbleSize;
   tone: BubbleTone;
-  /** Stagger wave: 0 first, then 1, 2, 3 */
   wave: number;
-  /** Index within wave for fine stagger */
   waveIndex: number;
 };
 
@@ -78,165 +89,104 @@ type BubbleState = BubbleDef & {
   vy: number;
   r: number;
   visible: boolean;
+  /** Still sitting in the title expand slot */
+  docked: boolean;
 };
 
-const SIZE_PX: Record<BubbleSize, number> = {
-  xl: 108,
-  lg: 90,
-  md: 74,
-  sm: 62,
-};
+/** ~2× expand chevron (2.75rem ≈ 44px) */
+export const BUBBLE_DIAMETER = 88;
+const BUBBLE_R = BUBBLE_DIAMETER / 2;
+/** Snap distance to dock back into title slot */
+const DOCK_SNAP_PX = 56;
 
-/** Wave 0: Doors, Bed, Check-out → 1: Reception → 2: House → 3: rest */
 const BUBBLE_DEFS: BubbleDef[] = [
-  {
-    id: "doors",
-    label: "Doors & keys",
-    peek: "Doors",
-    size: "xl",
-    tone: "clay",
-    wave: 0,
-    waveIndex: 0,
-  },
-  {
-    id: "bed",
-    label: "Your bed",
-    peek: "Bed",
-    size: "lg",
-    tone: "peach",
-    wave: 0,
-    waveIndex: 1,
-  },
-  {
-    id: "checkout",
-    label: "Check-out",
-    peek: "Out",
-    size: "lg",
-    tone: "lavender",
-    wave: 0,
-    waveIndex: 2,
-  },
-  {
-    id: "reception",
-    label: "Reception",
-    peek: "Desk",
-    size: "md",
-    tone: "sand",
-    wave: 1,
-    waveIndex: 0,
-  },
-  {
-    id: "house",
-    label: "House rules",
-    peek: "House",
-    size: "md",
-    tone: "sand",
-    wave: 2,
-    waveIndex: 0,
-  },
-  {
-    id: "wifi",
-    label: "Wi-Fi",
-    peek: "Wi-Fi",
-    size: "md",
-    tone: "sage",
-    wave: 3,
-    waveIndex: 0,
-  },
-  {
-    id: "daily",
-    label: "Daily",
-    peek: "Daily",
-    size: "sm",
-    tone: "sage",
-    wave: 3,
-    waveIndex: 1,
-  },
-  {
-    id: "map",
-    label: "Map",
-    peek: "Map",
-    size: "sm",
-    tone: "peach",
-    wave: 3,
-    waveIndex: 2,
-  },
-  {
-    id: "emergency",
-    label: "Emergency",
-    peek: "Help",
-    size: "sm",
-    tone: "rose",
-    wave: 3,
-    waveIndex: 3,
-  },
+  { id: "doors", label: "Doors & keys", peek: "Doors", tone: "signal", wave: 0, waveIndex: 0 },
+  { id: "bed", label: "Your bed", peek: "Bed", tone: "aqua", wave: 0, waveIndex: 1 },
+  { id: "checkout", label: "Exit", peek: "Exit", tone: "jade", wave: 0, waveIndex: 2 },
+  { id: "reception", label: "Reception", peek: "Desk", tone: "sky", wave: 1, waveIndex: 0 },
+  { id: "house", label: "House rules", peek: "Rules", tone: "coral", wave: 2, waveIndex: 0 },
+  { id: "wifi", label: "Wi-Fi", peek: "Wi-Fi", tone: "lime", wave: 3, waveIndex: 0 },
+  { id: "daily", label: "Daily", peek: "Daily", tone: "ink", wave: 3, waveIndex: 1 },
+  { id: "map", label: "Map", peek: "Map", tone: "amber", wave: 3, waveIndex: 2 },
+  { id: "emergency", label: "Emergency", peek: "SOS", tone: "alert", wave: 3, waveIndex: 3 },
 ];
 
-const WAVE_DELAY_MS = [0, 900, 1500, 2100];
-const WITHIN_WAVE_MS = 220;
+const WAVE_DELAY_MS = [0, 350, 650, 950];
+const WITHIN_WAVE_MS = 100;
+const INTRO_FAILSAFE_MS = 2400;
 
 const toneClass: Record<BubbleTone, string> = {
-  clay: "stay-bubble--clay",
-  sage: "stay-bubble--sage",
-  peach: "stay-bubble--peach",
-  lavender: "stay-bubble--lavender",
-  sand: "stay-bubble--sand",
-  rose: "stay-bubble--rose",
+  signal: "stay-bubble--signal",
+  aqua: "stay-bubble--aqua",
+  jade: "stay-bubble--jade",
+  sky: "stay-bubble--sky",
+  lime: "stay-bubble--lime",
+  ink: "stay-bubble--ink",
+  amber: "stay-bubble--amber",
+  coral: "stay-bubble--coral",
+  alert: "stay-bubble--alert",
 };
 
-function freedomFromOpened(count: number, total: number): number {
-  // 0 → 1 range as more unique bubbles are opened
-  return Math.min(1, count / Math.max(1, total));
+function fieldExtraHeight(undockedCount: number, fieldWidth = 390): number {
+  const ratio = Math.min(1, undockedCount / BUBBLE_DEFS.length);
+  const base = Math.round(ratio * 200);
+  // Wider desktop stage gets more float room as bubbles release
+  const wideBonus =
+    fieldWidth >= 640 ? Math.round(ratio * 140) : fieldWidth >= 480 ? Math.round(ratio * 60) : 0;
+  return base + wideBonus;
 }
 
-function fieldExtraHeight(freedom: number): number {
-  return Math.round(freedom * 280);
-}
-
-function seedPositions(
+function slotPosition(
+  field: HTMLElement,
+  id: StayBubbleId,
   width: number,
   height: number,
-  freedom: number,
-): BubbleState[] {
-  const usableH = Math.max(height, 320) + fieldExtraHeight(freedom) * 0.35;
+  index: number,
+): { x: number; y: number } {
+  const fieldRect = field.getBoundingClientRect();
+  const stage = field.closest(".stay-stage");
+  const sectionId = STAY_SECTION_IDS[id];
+  const section =
+    (stage?.querySelector(`#${sectionId}`) as HTMLElement | null) ??
+    document.getElementById(sectionId);
+  const chevron = section?.querySelector(
+    "[data-stay-chevron]",
+  ) as HTMLElement | null;
+
+  let x: number;
+  let y: number;
+  if (chevron) {
+    const cr = chevron.getBoundingClientRect();
+    x = cr.left - fieldRect.left + cr.width / 2 - BUBBLE_R;
+    y = cr.top - fieldRect.top + cr.height / 2 - BUBBLE_R;
+  } else {
+    x = Math.max(8, width - BUBBLE_DIAMETER - 10);
+    y = Math.min(height - BUBBLE_DIAMETER - 8, Math.max(56, 70 + index * 52));
+  }
+  const maxX = Math.max(4, width - BUBBLE_DIAMETER - 4);
+  const maxY = Math.max(4, height - BUBBLE_DIAMETER - 4);
+  return {
+    x: Math.min(maxX, Math.max(4, x)),
+    y: Math.min(maxY, Math.max(4, y)),
+  };
+}
+
+function seedBubbles(field: HTMLElement, width: number, height: number): BubbleState[] {
   return BUBBLE_DEFS.map((def, i) => {
-    const r = SIZE_PX[def.size] / 2;
-    const col = i % 3;
-    const row = Math.floor(i / 3);
-    const x = Math.min(
-      width - r * 2 - 8,
-      Math.max(8, width * (0.08 + col * 0.3) + (i % 2) * 14 - r),
-    );
-    const y = Math.min(
-      usableH - r * 2 - 8,
-      Math.max(48, 48 + row * (usableH * 0.18) + (col % 2) * 16),
-    );
-    const angle = (i * 1.7) % (Math.PI * 2);
-    const base = 0.08 + freedom * 0.35;
+    const { x, y } = slotPosition(field, def.id, width, height, i);
     return {
       ...def,
-      r,
+      r: BUBBLE_R,
       x,
       y,
-      vx: Math.cos(angle) * base,
-      vy: Math.sin(angle) * base,
+      vx: 0,
+      vy: 0,
       visible: false,
+      docked: true,
     };
   });
 }
 
-/** Visual half-width used for wall collisions (checkout can grow wider). */
-function bubbleHalfWidth(b: BubbleState, checkoutExpanded: boolean): number {
-  if (b.id === "checkout" && checkoutExpanded) {
-    return Math.max(b.r, 64);
-  }
-  return b.r;
-}
-
-/**
- * Elastic wall bounce: clamp inside the field and fire an inward impulse
- * proportional to how far the bubble tried to leave bounds.
- */
 function bounceInside(
   pos: number,
   vel: number,
@@ -246,26 +196,10 @@ function bounceInside(
   spring = 0.18,
 ): { pos: number; vel: number } {
   if (pos < min) {
-    const overflow = min - pos;
-    return {
-      pos: min,
-      vel: Math.abs(vel) * restitution + overflow * spring,
-    };
+    return { pos: min, vel: Math.abs(vel) * restitution + (min - pos) * spring };
   }
   if (pos > max) {
-    const overflow = pos - max;
-    return {
-      pos: max,
-      vel: -Math.abs(vel) * restitution - overflow * spring,
-    };
-  }
-  // Soft spring near walls so bubbles don't sit clipped at the edge
-  const edge = 10;
-  if (pos < min + edge && vel < 0.05) {
-    return { pos, vel: vel + (min + edge - pos) * 0.012 };
-  }
-  if (pos > max - edge && vel > -0.05) {
-    return { pos, vel: vel - (pos - (max - edge)) * 0.012 };
+    return { pos: max, vel: -Math.abs(vel) * restitution - (pos - max) * spring };
   }
   return { pos, vel };
 }
@@ -283,128 +217,141 @@ type DragState = {
 
 export function StayFloatField({
   openIds,
-  onToggle,
+  onOpen,
+  onClose,
+  stayId,
+  onBadgeEarn,
 }: {
   openIds: ReadonlySet<StayBubbleId>;
-  onToggle: (id: StayBubbleId) => void;
+  /** Release from dock → open section */
+  onOpen: (id: StayBubbleId) => void;
+  /** Dock back into title slot → close section */
+  onClose: (id: StayBubbleId) => void;
+  stayId?: string;
+  onBadgeEarn?: (id: StayBubbleId) => void;
 }) {
   const fieldRef = useRef<HTMLDivElement>(null);
   const bubblesRef = useRef<BubbleState[]>([]);
   const dragRef = useRef<DragState | null>(null);
   const rafRef = useRef(0);
-  const freedomRef = useRef(0);
-  const checkoutExpandedRef = useRef(false);
   const reducedMotion = useRef(false);
+  const slotCacheRef = useRef<Map<StayBubbleId, { x: number; y: number }>>(
+    new Map(),
+  );
 
   const [bubbles, setBubbles] = useState<BubbleState[]>([]);
   const [draggingId, setDraggingId] = useState<StayBubbleId | null>(null);
-  const [openedIds, setOpenedIds] = useState<Set<StayBubbleId>>(() => new Set());
-  const [checkoutExpanded, setCheckoutExpanded] = useState(false);
   const [introDone, setIntroDone] = useState(false);
+  const [readyToSeed, setReadyToSeed] = useState(false);
+  const [fieldWidth, setFieldWidth] = useState(390);
 
-  checkoutExpandedRef.current = checkoutExpanded;
-
-  const freedom = useMemo(
-    () => freedomFromOpened(openedIds.size, BUBBLE_DEFS.length),
-    [openedIds],
+  const undockedCount = useMemo(
+    () => bubbles.filter((b) => b.visible && !b.docked).length,
+    [bubbles],
   );
-  freedomRef.current = freedom;
 
-  // Unlock vertical space on the stage as more bubbles are opened
+  useEffect(() => {
+    // Ensure stay store is readable before seed (client only)
+    if (stayId) getHouseRewardState(stayId);
+    setReadyToSeed(true);
+  }, [stayId]);
+
   useEffect(() => {
     const stage = fieldRef.current?.closest(".stay-stage") as HTMLElement | null;
-    const pad = `${fieldExtraHeight(freedom)}px`;
+    const pad = `${fieldExtraHeight(undockedCount, fieldWidth)}px`;
     stage?.style.setProperty("--stay-extra-pad", pad);
-    if (fieldRef.current) {
-      fieldRef.current.style.setProperty("--stay-extra-pad", pad);
-      fieldRef.current.style.setProperty("--stay-freedom", String(freedom));
-    }
-  }, [freedom]);
+    fieldRef.current?.style.setProperty("--stay-extra-pad", pad);
+  }, [undockedCount, fieldWidth]);
 
-  // Seed + progressive field height via CSS variable
+  const syncBubbles = useCallback((next: BubbleState[]) => {
+    bubblesRef.current = next;
+    setBubbles(next);
+  }, []);
+
+  const refreshSlots = useCallback((field: HTMLElement) => {
+    const { width, height } = field.getBoundingClientRect();
+    const w = Math.max(width, 280);
+    const h = Math.max(height, 360);
+    const map = new Map<StayBubbleId, { x: number; y: number }>();
+    BUBBLE_DEFS.forEach((def, i) => {
+      map.set(def.id, slotPosition(field, def.id, w, h, i));
+    });
+    slotCacheRef.current = map;
+    return { w, h, map };
+  }, []);
+
   useEffect(() => {
+    if (!readyToSeed) return;
     reducedMotion.current = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const el = fieldRef.current;
     if (!el) return;
 
-    const place = () => {
-      const { width, height } = el.getBoundingClientRect();
-      const next = seedPositions(
-        Math.max(width, 280),
-        Math.max(height, 360),
-        freedomRef.current,
-      );
-      // Preserve visibility + velocities if already running
-      const prev = bubblesRef.current;
-      const checkoutWide = checkoutExpandedRef.current;
-      const merged = next.map((b) => {
-        const old = prev.find((p) => p.id === b.id);
-        if (!old) return b;
-        const hw = bubbleHalfWidth(old, checkoutWide);
-        const maxX = Math.max(4, width - hw * 2 - 4);
-        const maxY = Math.max(4, height - old.r * 2 - 4);
-        // Re-clamp after resize so nothing sits cut off at the edge
-        const bx = bounceInside(old.x, old.vx, 4, maxX);
-        const by = bounceInside(old.y, old.vy, 4, maxY);
-        return {
-          ...b,
-          x: bx.pos,
-          y: by.pos,
-          vx: bx.vel,
-          vy: by.vel,
-          visible: old.visible,
-        };
-      });
-      bubblesRef.current = merged.length && prev.length ? merged : next;
-      setBubbles([...bubblesRef.current]);
-    };
-
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Staggered pop-in waves
-  useEffect(() => {
     const timers: number[] = [];
     const reduce = reducedMotion.current;
 
+    const place = () => {
+      const { w, h, map } = refreshSlots(el);
+      setFieldWidth(w);
+      const prev = bubblesRef.current;
+      if (!prev.length) {
+        syncBubbles(seedBubbles(el, w, h));
+        return;
+      }
+      syncBubbles(
+        prev.map((b) => {
+          const slot = map.get(b.id);
+          if (!slot) return b;
+          if (b.docked) {
+            return { ...b, x: slot.x, y: slot.y, vx: 0, vy: 0 };
+          }
+          const maxX = Math.max(4, w - BUBBLE_DIAMETER - 4);
+          const maxY = Math.max(4, h - BUBBLE_DIAMETER - 4);
+          const bx = bounceInside(b.x, b.vx, 4, maxX);
+          const by = bounceInside(b.y, b.vy, 4, maxY);
+          return { ...b, x: bx.pos, y: by.pos, vx: bx.vel, vy: by.vel };
+        }),
+      );
+    };
+
+    place();
+    requestAnimationFrame(place);
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    const stage = el.closest(".stay-stage");
+    if (stage) ro.observe(stage);
+
     BUBBLE_DEFS.forEach((def) => {
       const delay = reduce
-        ? 0
+        ? def.waveIndex * 25
         : WAVE_DELAY_MS[def.wave] + def.waveIndex * WITHIN_WAVE_MS;
-
       timers.push(
         window.setTimeout(() => {
-          bubblesRef.current = bubblesRef.current.map((b) =>
-            b.id === def.id ? { ...b, visible: true } : b,
+          syncBubbles(
+            bubblesRef.current.map((b) =>
+              b.id === def.id ? { ...b, visible: true } : b,
+            ),
           );
-          setBubbles([...bubblesRef.current]);
-
-          if (def.id === "checkout") {
-            window.setTimeout(
-              () => setCheckoutExpanded(true),
-              reduce ? 0 : 280,
-            );
-          }
         }, delay),
       );
     });
 
-    const lastWave = WAVE_DELAY_MS[3] + 3 * WITHIN_WAVE_MS + 400;
+    const doneAt = reduce ? 200 : WAVE_DELAY_MS[3] + 3 * WITHIN_WAVE_MS + 80;
+    timers.push(window.setTimeout(() => setIntroDone(true), doneAt));
     timers.push(
-      window.setTimeout(() => setIntroDone(true), reduce ? 0 : lastWave),
+      window.setTimeout(() => setIntroDone(true), reduce ? 300 : INTRO_FAILSAFE_MS),
     );
 
-    return () => timers.forEach((t) => window.clearTimeout(t));
-  }, []);
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      ro.disconnect();
+    };
+  }, [readyToSeed, refreshSlots, syncBubbles]);
 
-  // Physics loop — amplitude scales with freedom; walls bounce elastically
+  // Physics only for undocked bubbles
   useEffect(() => {
-    if (reducedMotion.current) return;
+    if (reducedMotion.current || !introDone) return;
 
     const tick = () => {
       const el = fieldRef.current;
@@ -413,29 +360,31 @@ export function StayFloatField({
         return;
       }
       const { width, height } = el.getBoundingClientRect();
+      if (width < 40 || height < 40) {
+        rafRef.current = requestAnimationFrame(tick);
+        return;
+      }
       const drag = dragRef.current;
-      const free = freedomRef.current;
-      const checkoutWide = checkoutExpandedRef.current;
-      const maxSpeed = 0.35 + free * 1.4;
-      const wander = 0.02 + free * 0.06;
       let changed = false;
-
       const next = bubblesRef.current.map((b) => {
-        if (!b.visible || drag?.id === b.id) return b;
+        if (!b.visible || b.docked || drag?.id === b.id) return b;
         let { x, y, vx, vy, r } = b;
-        const hw = bubbleHalfWidth(b, checkoutWide);
 
         for (const other of bubblesRef.current) {
-          if (!other.visible || other.id === b.id || drag?.id === other.id) {
+          if (
+            !other.visible ||
+            other.docked ||
+            other.id === b.id ||
+            drag?.id === other.id
+          ) {
             continue;
           }
-          const ohw = bubbleHalfWidth(other, checkoutWide);
-          const dx = x + hw - (other.x + ohw);
+          const dx = x + r - (other.x + other.r);
           const dy = y + r - (other.y + other.r);
           const dist = Math.hypot(dx, dy) || 0.01;
-          const min = hw + ohw + 4;
+          const min = r + other.r + 4;
           if (dist < min) {
-            const push = ((min - dist) / min) * (0.06 + free * 0.06);
+            const push = ((min - dist) / min) * 0.07;
             vx += (dx / dist) * push;
             vy += (dy / dist) * push;
           }
@@ -443,23 +392,22 @@ export function StayFloatField({
 
         x += vx;
         y += vy;
-
-        const maxX = Math.max(4, width - hw * 2 - 4);
-        const maxY = Math.max(4, height - r * 2 - 4);
-        const bouncedX = bounceInside(x, vx, 4, maxX);
-        const bouncedY = bounceInside(y, vy, 4, maxY);
-        x = bouncedX.pos;
-        vx = bouncedX.vel;
-        y = bouncedY.pos;
-        vy = bouncedY.vel;
+        const maxX = Math.max(4, width - BUBBLE_DIAMETER - 4);
+        const maxY = Math.max(4, height - BUBBLE_DIAMETER - 4);
+        const bx = bounceInside(x, vx, 4, maxX);
+        const by = bounceInside(y, vy, 4, maxY);
+        x = bx.pos;
+        vx = bx.vel;
+        y = by.pos;
+        vy = by.vel;
 
         const speed = Math.hypot(vx, vy);
-        if (speed > maxSpeed) {
-          vx *= 0.97;
-          vy *= 0.97;
-        } else if (speed < 0.08 + free * 0.1) {
-          vx += (Math.random() - 0.5) * wander;
-          vy += (Math.random() - 0.5) * wander;
+        if (speed > 1.2) {
+          vx *= 0.96;
+          vy *= 0.96;
+        } else if (speed < 0.12) {
+          vx += (Math.random() - 0.5) * 0.04;
+          vy += (Math.random() - 0.5) * 0.04;
         }
 
         if (x !== b.x || y !== b.y || vx !== b.vx || vy !== b.vy) {
@@ -468,7 +416,6 @@ export function StayFloatField({
         }
         return b;
       });
-
       if (changed) {
         bubblesRef.current = next;
         setBubbles(next);
@@ -478,13 +425,72 @@ export function StayFloatField({
 
     rafRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafRef.current);
-  }, []);
+  }, [introDone]);
+
+  const releaseFromDock = useCallback(
+    (id: StayBubbleId) => {
+      const bubble = bubblesRef.current.find((b) => b.id === id);
+      if (!bubble?.visible || !bubble.docked) return;
+
+      const angle = Math.PI * 0.9 + Math.random() * 0.4;
+      const impulse = reducedMotion.current ? 0 : 0.55;
+      syncBubbles(
+        bubblesRef.current.map((b) =>
+          b.id === id
+            ? {
+                ...b,
+                docked: false,
+                vx: Math.cos(angle) * impulse,
+                vy: Math.sin(angle) * impulse * 0.4,
+              }
+            : b,
+        ),
+      );
+      onOpen(id);
+      onBadgeEarn?.(id);
+    },
+    [onBadgeEarn, onOpen, syncBubbles],
+  );
+
+  const tryDock = useCallback(
+    (id: StayBubbleId) => {
+      const el = fieldRef.current;
+      const bubble = bubblesRef.current.find((b) => b.id === id);
+      if (!el || !bubble || bubble.docked) return false;
+
+      refreshSlots(el);
+      const slot = slotCacheRef.current.get(id);
+      if (!slot) return false;
+
+      const cx = bubble.x + bubble.r;
+      const cy = bubble.y + bubble.r;
+      const sx = slot.x + BUBBLE_R;
+      const sy = slot.y + BUBBLE_R;
+      const dist = Math.hypot(cx - sx, cy - sy);
+      if (dist > DOCK_SNAP_PX) return false;
+
+      syncBubbles(
+        bubblesRef.current.map((b) =>
+          b.id === id
+            ? { ...b, docked: true, x: slot.x, y: slot.y, vx: 0, vy: 0 }
+            : b,
+        ),
+      );
+      onClose(id);
+      return true;
+    },
+    [onClose, refreshSlots, syncBubbles],
+  );
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>, id: StayBubbleId) => {
       const bubble = bubblesRef.current.find((b) => b.id === id);
       if (!bubble?.visible) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
       const rect = e.currentTarget.getBoundingClientRect();
       dragRef.current = {
         id,
@@ -504,34 +510,42 @@ export function StayFloatField({
   const onPointerMove = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
+    const bubble = bubblesRef.current.find((b) => b.id === drag.id);
+    if (!bubble) return;
+
+    // Dragging a docked bubble starts a release once moved enough
+    if (bubble.docked) {
+      if (Math.hypot(e.clientX - drag.lastX, e.clientY - drag.lastY) > 10) {
+        drag.moved = true;
+        releaseFromDock(drag.id);
+      }
+      return;
+    }
+
     const el = fieldRef.current;
     if (!el) return;
     const field = el.getBoundingClientRect();
-    const bubble = bubblesRef.current.find((b) => b.id === drag.id);
-    if (!bubble) return;
-    const hw = bubbleHalfWidth(bubble, checkoutExpandedRef.current);
-    // Allow slight overshoot while dragging — release will spring back
     let x = e.clientX - field.left - drag.offsetX;
     let y = e.clientY - field.top - drag.offsetY;
-    const slack = 28;
-    x = Math.max(4 - slack, Math.min(field.width - hw * 2 - 4 + slack, x));
-    y = Math.max(4 - slack, Math.min(field.height - bubble.r * 2 - 4 + slack, y));
+    const slack = 20;
+    x = Math.max(4 - slack, Math.min(field.width - BUBBLE_DIAMETER - 4 + slack, x));
+    y = Math.max(4 - slack, Math.min(field.height - BUBBLE_DIAMETER - 4 + slack, y));
     const now = performance.now();
     const dt = Math.max(16, now - drag.lastT);
-    const fling = 10 + freedomRef.current * 10;
-    const vx = ((e.clientX - drag.lastX) / dt) * fling;
-    const vy = ((e.clientY - drag.lastY) / dt) * fling;
-    if (Math.hypot(e.clientX - drag.lastX, e.clientY - drag.lastY) > 4) {
+    const vx = ((e.clientX - drag.lastX) / dt) * 12;
+    const vy = ((e.clientY - drag.lastY) / dt) * 12;
+    if (Math.hypot(e.clientX - drag.lastX, e.clientY - drag.lastY) > 10) {
       drag.moved = true;
     }
     drag.lastX = e.clientX;
     drag.lastY = e.clientY;
     drag.lastT = now;
-    bubblesRef.current = bubblesRef.current.map((b) =>
-      b.id === drag.id ? { ...b, x, y, vx, vy } : b,
+    syncBubbles(
+      bubblesRef.current.map((b) =>
+        b.id === drag.id ? { ...b, x, y, vx, vy, docked: false } : b,
+      ),
     );
-    setBubbles(bubblesRef.current);
-  }, []);
+  }, [releaseFromDock, syncBubbles]);
 
   const endDrag = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>, id: StayBubbleId) => {
@@ -540,124 +554,107 @@ export function StayFloatField({
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {
-        /* already released */
+        /* ignore */
       }
       const wasTap = !drag.moved;
       dragRef.current = null;
       setDraggingId(null);
 
-      // Spring back into frame if released outside / near the edge
-      const el = fieldRef.current;
       const bubble = bubblesRef.current.find((b) => b.id === id);
-      if (el && bubble) {
-        const { width, height } = el.getBoundingClientRect();
-        const hw = bubbleHalfWidth(bubble, checkoutExpandedRef.current);
-        const maxX = Math.max(4, width - hw * 2 - 4);
-        const maxY = Math.max(4, height - bubble.r * 2 - 4);
-        const bx = bounceInside(bubble.x, bubble.vx, 4, maxX, 1.05, 0.32);
-        const by = bounceInside(bubble.y, bubble.vy, 4, maxY, 1.05, 0.32);
-        bubblesRef.current = bubblesRef.current.map((b) =>
-          b.id === id
-            ? { ...b, x: bx.pos, y: by.pos, vx: bx.vel, vy: by.vel }
-            : b,
-        );
-        setBubbles([...bubblesRef.current]);
+      if (!bubble) return;
+
+      if (bubble.docked) {
+        if (wasTap) releaseFromDock(id);
+        return;
       }
 
-      if (wasTap) {
-        setOpenedIds((prev) => {
-          if (prev.has(id)) return prev;
-          const next = new Set(prev);
-          next.add(id);
-          return next;
-        });
-        onToggle(id);
+      // Try snap-dock to close; otherwise leave floating
+      if (!tryDock(id)) {
+        const el = fieldRef.current;
+        if (el) {
+          const { width, height } = el.getBoundingClientRect();
+          const maxX = Math.max(4, width - BUBBLE_DIAMETER - 4);
+          const maxY = Math.max(4, height - BUBBLE_DIAMETER - 4);
+          const bx = bounceInside(bubble.x, bubble.vx, 4, maxX, 1.05, 0.3);
+          const by = bounceInside(bubble.y, bubble.vy, 4, maxY, 1.05, 0.3);
+          syncBubbles(
+            bubblesRef.current.map((b) =>
+              b.id === id
+                ? { ...b, x: bx.pos, y: by.pos, vx: bx.vel, vy: by.vel }
+                : b,
+            ),
+          );
+        }
       }
     },
-    [onToggle],
+    [releaseFromDock, syncBubbles, tryDock],
   );
 
-  const extraPad = fieldExtraHeight(freedom);
+  const extraPad = fieldExtraHeight(undockedCount, fieldWidth);
 
   return (
     <div
       ref={fieldRef}
-      className="stay-float-field"
+      className="stay-float-field stay-float-field--dock"
       style={
         {
-          "--stay-freedom": String(freedom),
           "--stay-extra-pad": `${extraPad}px`,
           minHeight: `calc(100% + ${extraPad}px)`,
         } as CSSProperties
       }
-      aria-label="Floating stay topics — drag aside or tap to open"
+      aria-label="Stay bubbles — tap to release, drag back to dock and close"
     >
       <p className="stay-float-field__hint type-caption">
-        {introDone
-          ? openedIds.size > 0
-            ? `Opened ${openedIds.size} of ${BUBBLE_DEFS.length} · more room to drift`
-            : "Drag bubbles aside · tap to open"
-          : "Your stay essentials are arriving…"}
+        {!introDone
+          ? "Stay controls lining up…"
+          : undockedCount === 0
+            ? "Tap a bubble to open · drag back to close"
+            : `Drag a bubble back to its slot to close · ${undockedCount} out`}
       </p>
 
       {bubbles.map((b) => {
-        const showFullCheckout =
-          b.id === "checkout" && (checkoutExpanded || openedIds.has("checkout"));
-        const label = showFullCheckout
-          ? "Check-out"
-          : b.visible
-            ? b.peek
-            : "";
-        const pressed = openIds.has(b.id);
-
+        const sectionOpen = openIds.has(b.id);
+        const pointerDown = draggingId === b.id;
         return (
           <button
             key={b.id}
             type="button"
             className={[
               "stay-bubble",
-              "stay-bubble--draggable",
+              b.docked ? "stay-bubble--docked" : "stay-bubble--draggable",
               toneClass[b.tone],
               b.visible ? "stay-bubble--in" : "stay-bubble--out",
-              b.id === "checkout" && showFullCheckout
-                ? "stay-bubble--label-expand"
-                : "",
-              draggingId === b.id ? "stay-bubble--dragging" : "",
-              pressed ? "stay-bubble--pressed" : "",
-              openedIds.has(b.id) && !pressed ? "stay-bubble--visited" : "",
+              pointerDown ? "stay-bubble--active" : "",
+              !b.docked && pointerDown ? "stay-bubble--dragging" : "",
+              sectionOpen && !b.docked ? "stay-bubble--pressed" : "",
             ]
               .filter(Boolean)
               .join(" ")}
             style={{
-              width: showFullCheckout ? Math.max(b.r * 2, 128) : b.r * 2,
-              height: b.r * 2,
+              width: BUBBLE_DIAMETER,
+              height: BUBBLE_DIAMETER,
               transform: `translate3d(${b.x}px, ${b.y}px, 0)`,
-              zIndex: draggingId === b.id || pressed ? 20 : 5,
-              ["--pop-delay" as string]: `${b.waveIndex * 40}ms`,
+              zIndex: pointerDown || (!b.docked && sectionOpen) ? 28 : b.docked ? 14 : 12,
+              ["--pop-delay" as string]: `${b.waveIndex * 30}ms`,
             }}
-            aria-label={b.label}
+            aria-label={
+              b.docked
+                ? `Open ${b.label}`
+                : `Drag ${b.label} back to its slot to close`
+            }
             aria-hidden={!b.visible}
             tabIndex={b.visible ? 0 : -1}
-            aria-expanded={pressed}
+            aria-expanded={sectionOpen}
             disabled={!b.visible}
             onPointerDown={(e) => onPointerDown(e, b.id)}
             onPointerMove={onPointerMove}
             onPointerUp={(e) => endDrag(e, b.id)}
             onPointerCancel={(e) => endDrag(e, b.id)}
           >
-            <span
-              className={`stay-bubble__label ${
-                b.id === "checkout" && showFullCheckout
-                  ? "stay-bubble__label--expand"
-                  : ""
-              }`}
-            >
-              {label}
-            </span>
+            <span className="stay-bubble__label">{b.peek}</span>
           </button>
         );
       })}
     </div>
   );
 }
-

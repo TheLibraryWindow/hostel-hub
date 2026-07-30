@@ -1,146 +1,173 @@
-import { GuestPageShell } from "@/components/guest/GuestPageShell";
+﻿import type { Metadata } from "next";
+import { HouseRewardRail } from "@/components/guest/HouseRewards";
 import { AnnouncementBanner } from "@/components/guest/AnnouncementBanner";
-import { EventCard } from "@/components/guest/EventCard";
-import { FeaturedExperience } from "@/components/guest/FeaturedExperience";
-import { QuickAccessPanel } from "@/components/guest/QuickAccessPanel";
-import { StaySummary } from "@/components/guest/StaySummary";
-import { StatusChip } from "@/components/ui/StatusChip";
-import { buildGuestHome } from "@/lib/guest";
+import { GuestPageShell } from "@/components/guest/GuestPageShell";
+import {
+  HouseAsideHeader,
+  HouseStageHint,
+} from "@/components/guest/HouseAsideHeader";
+import { HouseStayExperience } from "@/components/guest/HouseStayExperience";
+import type { StayOrbitData } from "@/components/guest/StayOrbit";
+import { getStayBundle } from "@/data/demo/seed";
+import { getLiveHostel } from "@/data/demo/staff-store";
+import {
+  buildGuestHome,
+  formatDayTime,
+  formatStayDate,
+  mapsSearchUrl,
+  nightsRemaining,
+} from "@/lib/guest";
 import { getGuestStayId } from "@/lib/guest-actions";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
-  title: "Home",
+  title: "House",
 };
 
-export default async function GuestHomePage() {
+export default async function GuestHousePage() {
   const stayId = await getGuestStayId();
-  if (!stayId) {
-    redirect("/guest/access");
-  }
+  if (!stayId) redirect("/guest/access");
+
+  const bundle = getStayBundle(stayId);
+  if (!bundle) redirect("/guest/access");
 
   const home = buildGuestHome(stayId);
-  if (!home) {
-    redirect("/guest/access");
-  }
+  if (!home) redirect("/guest/access");
 
-  const {
-    traveller,
-    hostel,
-    room,
-    bed,
-    stay,
-    announcement,
-    nextEvent,
-    featuredRecommendation,
-    weather,
-    nightsRemaining,
-    greeting,
-  } = home;
+  const { room, bed, stay, traveller, announcement, nextEvent, greeting } =
+    home;
+  const hostel = getLiveHostel(stay.hostelId) ?? bundle.hostel;
+  const nights = nightsRemaining(stay.checkOut);
+  const checkoutLabel = formatStayDate(stay.checkOut);
+  const checkInLabel = formatStayDate(stay.checkIn);
+
+  const orbitData: StayOrbitData = {
+    hostelName: hostel.name,
+    city: hostel.city,
+    neighbourhood: hostel.neighbourhood,
+    address: hostel.address,
+    mapsUrl: mapsSearchUrl(hostel.address),
+    entryMethod: hostel.entryMethod,
+    buildingDoorCode: hostel.buildingDoorCode,
+    roomDoorCode: hostel.roomDoorCode,
+    keyInstructions: hostel.keyInstructions,
+    entryNotes: hostel.entryNotes,
+    wifiNetwork: hostel.wifiNetwork,
+    wifiPassword: hostel.wifiPassword,
+    roomLabel: room.name,
+    bedLabel: bed.label,
+    roomHidden: Boolean(stay.hideRoomFromGuest),
+    checkInLabel,
+    checkOutLabel: checkoutLabel,
+    checkoutTime: hostel.checkoutTime,
+    nightsRemaining: nights,
+    receptionHours: hostel.receptionHours,
+    receptionPhone: hostel.receptionPhone,
+    breakfastInfo: hostel.breakfastInfo,
+    kitchenHours: hostel.kitchenHours,
+    laundryInfo: hostel.laundryInfo,
+    luggageStorage: hostel.luggageStorage,
+    quietHours: hostel.quietHours,
+    houseRules: hostel.houseRules,
+    accessibilityInfo: hostel.accessibilityInfo,
+    evacuationGuidance: hostel.evacuationGuidance,
+    emergencyContact: hostel.emergencyContact,
+  };
 
   return (
-    <GuestPageShell>
-      <header className="animate-fade-rise">
-        <p className="type-label text-text-muted">HostelHub</p>
-        <h1 className="mt-2 type-page">
-          {greeting}, {traveller.firstName}.
-        </h1>
-        <p className="mt-2 max-w-sm type-body text-text-secondary">
-          You’re staying at {hostel.name}, {hostel.city}.
-        </p>
-        <div className="mt-3">
-          <StatusChip tone="info">
-            {weather.temperatureC}° · {weather.condition}
-            {weather.isDemo ? " · demo" : ""}
-          </StatusChip>
-        </div>
-      </header>
-
-      <div className="mt-6 space-y-5">
-        <div className="animate-fade-rise animate-delay-1">
-          <StaySummary
-            hostel={hostel}
-            room={room}
-            bed={bed}
-            stay={stay}
-            nightsRemaining={nightsRemaining}
+    <GuestPageShell hostelId={hostel.id}>
+      <div className="guest-house">
+        <div className="guest-house__aside">
+          <HouseAsideHeader
+            hostelId={hostel.id}
+            fallbackName={hostel.name}
+            neighbourhood={hostel.neighbourhood}
+            greeting={greeting}
+            firstName={traveller.firstName}
+            nights={nights}
           />
-        </div>
 
-        {announcement ? (
-          <div className="animate-fade-rise animate-delay-2">
-            <AnnouncementBanner announcement={announcement} />
+          {announcement ? (
+            <div className="mt-5 animate-fade-rise animate-delay-1">
+              <AnnouncementBanner announcement={announcement} />
+            </div>
+          ) : null}
+
+          <div className="mt-5 animate-fade-rise animate-delay-1">
+            <HouseRewardRail stayId={stay.id} hostelId={hostel.id} />
           </div>
-        ) : null}
 
-        <div className="animate-fade-rise animate-delay-2">
-          <QuickAccessPanel
-            wifiNetwork={hostel.wifiNetwork}
-            wifiPassword={hostel.wifiPassword}
-            receptionPhone={hostel.receptionPhone}
-            receptionHours={hostel.receptionHours}
-          />
+          {nextEvent ? (
+            <Link
+              href="/guest/out?layer=happening"
+              className="mt-5 flex animate-fade-rise animate-delay-1 items-baseline justify-between gap-3 border-l-2 border-accent-secondary pl-4"
+            >
+              <div>
+                <p className="type-label text-text-muted">Next out</p>
+                <p className="mt-1 type-body-sm font-medium text-text-primary">
+                  {nextEvent.title}
+                </p>
+                <p className="mt-0.5 type-caption">
+                  {formatDayTime(nextEvent.startsAt)} · open map
+                </p>
+              </div>
+              <span className="shrink-0 type-caption font-medium text-accent-primary">
+                Out →
+              </span>
+            </Link>
+          ) : (
+            <Link
+              href="/guest/out"
+              className="mt-5 flex animate-fade-rise animate-delay-1 items-baseline justify-between gap-3 border-l-2 border-accent-secondary pl-4"
+            >
+              <div>
+                <p className="type-label text-text-muted">When you&apos;re ready</p>
+                <p className="mt-1 type-body-sm font-medium text-text-primary">
+                  Places and happenings around the house
+                </p>
+              </div>
+              <span className="shrink-0 type-caption font-medium text-accent-secondary">
+                Out →
+              </span>
+            </Link>
+          )}
+
+          <nav
+            className="guest-house__chapters mt-8 grid grid-cols-2 gap-3 animate-fade-rise animate-delay-3"
+            aria-label="Stay chapters"
+          >
+            <Link
+              href="/guest/meet"
+              className="border border-border bg-surface-elevated/80 px-4 py-4 transition-colors hover:border-border-strong"
+              style={{ borderRadius: "var(--radius-lg)" }}
+            >
+              <p className="type-label text-text-muted">People</p>
+              <p className="mt-2 type-card">Who&apos;s around</p>
+              <p className="mt-1 type-caption">Hangouts without room numbers</p>
+            </Link>
+            <Link
+              href="/guest/you"
+              className="border border-border bg-surface-elevated/80 px-4 py-4 transition-colors hover:border-border-strong"
+              style={{ borderRadius: "var(--radius-lg)" }}
+            >
+              <p className="type-label text-text-muted">You</p>
+              <p className="mt-2 type-card">Your stay profile</p>
+              <p className="mt-1 type-caption">Languages, posts, wheel</p>
+            </Link>
+          </nav>
         </div>
-
-        {featuredRecommendation ? (
-          <section className="animate-fade-rise animate-delay-3" aria-labelledby="tonight-heading">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <div>
-                <p className="type-label text-text-muted">For you tonight</p>
-                <h2 id="tonight-heading" className="type-section">
-                  One place worth leaving the hostel for
-                </h2>
-              </div>
-              <Link href="/guest/explore" className="type-body-sm font-medium text-accent-primary">
-                See all
-              </Link>
-            </div>
-            <FeaturedExperience place={featuredRecommendation} />
-          </section>
-        ) : null}
-
-        {nextEvent ? (
-          <section className="animate-fade-rise animate-delay-4" aria-labelledby="event-heading">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <div>
-                <p className="type-label text-text-muted">Next at the hostel</p>
-                <h2 id="event-heading" className="type-section">
-                  Something to join
-                </h2>
-              </div>
-              <Link href="/guest/events" className="type-body-sm font-medium text-accent-primary">
-                Events
-              </Link>
-            </div>
-            <EventCard event={nextEvent} />
-          </section>
-        ) : null}
 
         <section
-          className="animate-fade-rise animate-delay-5 rounded-[var(--radius-xl)] bg-accent-sand/50 px-5 py-5"
-          aria-label="Ask the hostel assistant"
+          className="guest-house__stage mt-6 animate-fade-rise animate-delay-2"
+          aria-label="Stay essentials"
         >
-          <p className="type-label text-text-secondary">Hostel assistant</p>
-          <h2 className="mt-2 type-card">Not sure what to do?</h2>
-          <p className="mt-2 type-body-sm text-text-secondary">
-            Ask about tonight, a €20 budget, rain plans, or how to reach the airport.
-            Demonstration responses for now — live AI can be connected later.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {["What should I do tonight?", "Cheap dinner nearby", "Airport directions"].map(
-              (prompt) => (
-                <Link
-                  key={prompt}
-                  href="/guest/you"
-                  className="rounded-full border border-border bg-surface-elevated px-3.5 py-2 type-caption text-text-primary"
-                >
-                  {prompt}
-                </Link>
-              ),
-            )}
-          </div>
+          <HouseStageHint hostelId={hostel.id} />
+          <HouseStayExperience
+            hostelId={hostel.id}
+            stayId={stay.id}
+            data={orbitData}
+          />
         </section>
       </div>
     </GuestPageShell>

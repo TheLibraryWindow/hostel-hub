@@ -121,8 +121,9 @@ export function EventCard({
           </p>
           {!onToggleJoin && !onToggleSave ? (
             <Link
-              href="/guest/events"
-              className="shrink-0 rounded-full bg-accent-primary px-3.5 py-2 text-sm font-medium text-text-on-accent transition-colors hover:bg-accent-primary-hover"
+              href="/guest/out?layer=happening"
+              className="shrink-0 bg-accent-primary px-3.5 py-2 text-sm font-medium text-text-on-accent transition-colors hover:bg-accent-primary-hover"
+              style={{ borderRadius: "var(--radius-control)" }}
             >
               View
             </Link>

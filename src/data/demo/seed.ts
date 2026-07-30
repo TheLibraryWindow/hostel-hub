@@ -1,16 +1,27 @@
-import { DEMO_HOSTEL_CODE, DEMO_STAY_PIN } from "@/data/demo/credentials";
+import {
+  DEMO_HOSTEL_CODE,
+  DEMO_STAFF_PIN,
+  DEMO_STAY_PIN,
+} from "@/data/demo/credentials";
+import {
+  gardenBeds,
+  gardenRooms,
+  gardenStays,
+  gardenTravellers,
+} from "@/data/demo/garden-occupancy";
 import type {
   Announcement,
   Bed,
   Hostel,
   HostelEvent,
+  MeetPost,
   Recommendation,
   Room,
   Stay,
   Traveller,
 } from "@/lib/types";
 
-export { DEMO_HOSTEL_CODE, DEMO_STAY_PIN };
+export { DEMO_HOSTEL_CODE, DEMO_STAFF_PIN, DEMO_STAY_PIN };
 
 export const hostels: Hostel[] = [
   {
@@ -61,33 +72,9 @@ export const hostels: Hostel[] = [
   },
 ];
 
-export const rooms: Room[] = [
-  {
-    id: "rm_garden_d4",
-    hostelId: "hst_garden_mad",
-    name: "Courtyard Dorm 4",
-    type: "mixed-dorm",
-  },
-];
-
-export const beds: Bed[] = [
-  {
-    id: "bed_garden_d4_b2",
-    roomId: "rm_garden_d4",
-    label: "Bed 2 (lower)",
-  },
-];
-
-export const travellers: Traveller[] = [
-  {
-    id: "trv_maya",
-    firstName: "Maya",
-    languages: ["English", "Spanish"],
-    homeCity: "Bristol",
-    avatarUrl:
-      "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
-  },
-];
+export const rooms: Room[] = gardenRooms;
+export const beds: Bed[] = gardenBeds;
+export const travellers: Traveller[] = gardenTravellers;
 
 /** Relative demo stay anchored around “today” for a credible home screen. */
 function isoDaysFromNow(days: number, hour = 14): string {
@@ -97,18 +84,49 @@ function isoDaysFromNow(days: number, hour = 14): string {
   return d.toISOString();
 }
 
-export const stays: Stay[] = [
+function isoHoursFromNow(hours: number): string {
+  return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+}
+
+export const stays: Stay[] = gardenStays;
+
+/** Seed Meet posts — scoped to hostel + stay; no room/bed leakage. */
+export const meetPostsSeed: MeetPost[] = [
   {
-    id: "stay_maya_garden",
+    id: "meet_jonas_sunset",
     hostelId: "hst_garden_mad",
-    travellerId: "trv_maya",
-    roomId: "rm_garden_d4",
-    bedId: "bed_garden_d4_b2",
-    checkIn: isoDaysFromNow(-2, 15),
-    checkOut: isoDaysFromNow(3, 11),
-    status: "checked-in",
-    demoPin: DEMO_STAY_PIN,
-    accessExpiresAt: isoDaysFromNow(4, 12),
+    stayId: "stay_jonas_garden",
+    authorTravellerId: "trv_jonas",
+    kind: "hangout",
+    body: "Anyone free for Temple of Debod sunset tonight? Leaving the hostel around 19:15.",
+    createdAt: isoHoursFromNow(-5),
+  },
+  {
+    id: "meet_aya_market",
+    hostelId: "hst_garden_mad",
+    stayId: "stay_aya_garden",
+    authorTravellerId: "trv_aya",
+    kind: "looking-for",
+    body: "Looking for a language-exchange buddy this evening — Spanish practice for café recommendations.",
+    createdAt: isoHoursFromNow(-3),
+  },
+  {
+    id: "meet_leo_dinner",
+    hostelId: "hst_garden_mad",
+    stayId: "stay_leo_garden",
+    authorTravellerId: "trv_leo",
+    kind: "offer",
+    body: "Cooking a big pasta in the courtyard kitchen at 19:00 — two spare plates if you bring a drink.",
+    createdAt: isoHoursFromNow(-1.5),
+  },
+  {
+    id: "meet_maya_tip",
+    hostelId: "hst_garden_mad",
+    stayId: "stay_maya_garden",
+    authorTravellerId: "trv_maya",
+    kind: "tip",
+    body: "Pepe Botella is quiet mid-morning if you need a laptop hour before the plaza fills up.",
+    createdAt: isoHoursFromNow(-0.75),
   },
 ];
 
@@ -123,7 +141,7 @@ export const announcements: Announcement[] = [
     startsAt: isoDaysFromNow(0, 8),
     endsAt: isoDaysFromNow(0, 23),
     actionLabel: "House info",
-    actionHref: "/guest/stay",
+    actionHref: "/guest",
   },
 ];
 
@@ -612,4 +630,32 @@ export function getStayBundle(stayId: string) {
   if (!hostel || !traveller || !room || !bed) return null;
 
   return { stay, hostel, traveller, room, bed };
+}
+
+export function findHostelByCode(hostelCode: string): Hostel | null {
+  return (
+    hostels.find((h) => h.code.toLowerCase() === hostelCode.trim().toLowerCase()) ??
+    null
+  );
+}
+
+export function verifyStaffAccess(hostelCode: string, pin: string): Hostel | null {
+  const hostel = findHostelByCode(hostelCode);
+  if (!hostel) return null;
+  if (pin.trim() !== DEMO_STAFF_PIN) return null;
+  return hostel;
+}
+
+export function getActiveStaysForHostel(hostelId: string, now = new Date()) {
+  return stays.filter(
+    (s) =>
+      s.hostelId === hostelId &&
+      s.status === "checked-in" &&
+      new Date(s.checkIn) <= now &&
+      new Date(s.checkOut) >= now,
+  );
+}
+
+export function getTravellerById(id: string): Traveller | undefined {
+  return travellers.find((t) => t.id === id);
 }
