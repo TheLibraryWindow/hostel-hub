@@ -9,19 +9,29 @@ import { clearStaffSession } from "@/lib/staff-actions";
 const NAV = [
   { href: "/staff", label: "Overview", match: (p: string) => p === "/staff" },
   {
+    href: "/staff/setup",
+    label: "Setup",
+    match: (p: string) => p.startsWith("/staff/setup"),
+  },
+  {
+    href: "/staff/invite",
+    label: "Invite",
+    match: (p: string) => p.startsWith("/staff/invite"),
+  },
+  {
+    href: "/staff/guests",
+    label: "Guests",
+    match: (p: string) => p.startsWith("/staff/guests"),
+  },
+  {
     href: "/staff/appearance",
     label: "Guest app",
     match: (p: string) => p.startsWith("/staff/appearance"),
   },
   {
     href: "/staff/house",
-    label: "House content",
+    label: "House",
     match: (p: string) => p.startsWith("/staff/house"),
-  },
-  {
-    href: "/staff/guests",
-    label: "Guests",
-    match: (p: string) => p.startsWith("/staff/guests"),
   },
 ] as const;
 

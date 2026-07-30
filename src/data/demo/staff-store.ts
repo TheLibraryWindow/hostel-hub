@@ -65,6 +65,7 @@ export function updateHouseContent(
       | "wifiNetwork"
       | "wifiPassword"
       | "receptionHours"
+      | "checkInTime"
       | "checkoutTime"
       | "breakfastInfo"
       | "kitchenHours"

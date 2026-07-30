@@ -89,6 +89,7 @@ export async function saveHouseContent(
     wifiNetwork: String(formData.get("wifiNetwork") ?? "").trim(),
     wifiPassword: String(formData.get("wifiPassword") ?? "").trim(),
     receptionHours: String(formData.get("receptionHours") ?? "").trim(),
+    checkInTime: String(formData.get("checkInTime") ?? "").trim(),
     checkoutTime: String(formData.get("checkoutTime") ?? "").trim(),
     breakfastInfo: String(formData.get("breakfastInfo") ?? "").trim(),
     kitchenHours: String(formData.get("kitchenHours") ?? "").trim(),

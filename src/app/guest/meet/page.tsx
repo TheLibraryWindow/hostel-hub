@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { GuestChapterLocked } from "@/components/guest/GuestChapterLocked";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
 import { MeetFeedClient } from "@/components/guest/MeetFeedClient";
 import { listMeetPostsForHostel } from "@/data/demo/meet-store";
 import { getStayBundle, getTravellerById } from "@/data/demo/seed";
+import { getLiveHostel } from "@/data/demo/staff-store";
+import { isStayUnlocked } from "@/data/demo/stay-store";
 import { getGuestStayId } from "@/lib/guest-actions";
 import { redirect } from "next/navigation";
 
@@ -17,7 +20,17 @@ export default async function GuestMeetPage() {
   const bundle = getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
-  const { hostel, traveller, stay } = bundle;
+  const hostelLive = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
+  if (!isStayUnlocked(bundle.stay)) {
+    return (
+      <GuestPageShell hostelId={hostelLive.id} showNav>
+        <GuestChapterLocked chapter="People" />
+      </GuestPageShell>
+    );
+  }
+
+  const { traveller, stay } = bundle;
+  const hostel = hostelLive;
   const posts = listMeetPostsForHostel(hostel.id);
   const rows = posts.flatMap((post) => {
     const author = getTravellerById(post.authorTravellerId);

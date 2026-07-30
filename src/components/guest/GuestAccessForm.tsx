@@ -42,8 +42,19 @@ function FieldIcon({ kind }: { kind: "hostel" | "pin" }) {
   );
 }
 
-export function GuestAccessForm() {
+export function GuestAccessForm({
+  initialHostelCode,
+  initialPin,
+}: {
+  /** Prefill from QR / invite link (`?code=`). */
+  initialHostelCode?: string;
+  initialPin?: string;
+}) {
   const [state, action, pending] = useActionState(authenticateGuest, initial);
+  const hostelDefault = initialHostelCode?.trim() || DEMO_HOSTEL_CODE;
+  const pinDefault =
+    initialPin?.trim() ||
+    (initialHostelCode?.trim() ? "" : DEMO_STAY_PIN);
 
   return (
     <form action={action} className="guest-access__form mt-7 space-y-5">
@@ -86,7 +97,7 @@ export function GuestAccessForm() {
           name="hostelCode"
           autoComplete="off"
           spellCheck={false}
-          defaultValue={DEMO_HOSTEL_CODE}
+          defaultValue={hostelDefault}
           className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface-elevated px-4 py-3.5 type-body text-text-primary shadow-soft placeholder:text-text-muted focus:border-accent-primary"
           placeholder="e.g. GARDEN-MAD"
           required
@@ -105,7 +116,7 @@ export function GuestAccessForm() {
           pattern="[0-9]{6}"
           maxLength={6}
           autoComplete="one-time-code"
-          defaultValue={DEMO_STAY_PIN}
+          defaultValue={pinDefault}
           className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface-elevated px-4 py-3.5 type-body tracking-[0.35em] text-text-primary shadow-soft placeholder:tracking-normal placeholder:text-text-muted focus:border-accent-primary"
           placeholder="••••••"
           required

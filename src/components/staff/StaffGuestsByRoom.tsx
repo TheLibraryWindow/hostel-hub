@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { formatStayDate } from "@/lib/guest";
 import {
   resolveGuestPhoto,
   subscribeGuestPhotos,
 } from "@/data/demo/guest-photo-store";
+import {
+  authoriseGuestCheckIn,
+  resetPendingArrival,
+  type StaffFormState,
+} from "@/lib/staff-actions";
 
 export type StaffGuestRow = {
   stayId: string;
@@ -18,6 +23,8 @@ export type StaffGuestRow = {
   bedLabel: string;
   checkIn: string;
   checkOut: string;
+  status: "upcoming" | "checked-in" | "checked-out";
+  demoPin: string;
 };
 
 export type StaffBedInventory = {
@@ -37,12 +44,60 @@ type BedRow =
       roomName: string;
     };
 
+const checkInInitial: StaffFormState = {};
+
+function CheckInButton({ stayId }: { stayId: string }) {
+  const [state, action, pending] = useActionState(
+    authoriseGuestCheckIn,
+    checkInInitial,
+  );
+  return (
+    <form action={action} className="staff-bed-row__actions">
+      <input type="hidden" name="stayId" value={stayId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="staff-ops__primary staff-bed-row__checkin"
+      >
+        {pending ? "Checking in…" : "Check in"}
+      </button>
+      {state.error ? (
+        <span className="type-caption text-error">{state.error}</span>
+      ) : null}
+      {state.success ? (
+        <span className="type-caption text-success">{state.success}</span>
+      ) : null}
+    </form>
+  );
+}
+
+function ResetPendingButton({ stayId }: { stayId: string }) {
+  const [state, action, pending] = useActionState(
+    resetPendingArrival,
+    checkInInitial,
+  );
+  return (
+    <form action={action}>
+      <input type="hidden" name="stayId" value={stayId} />
+      <button type="submit" disabled={pending} className="staff-ops__ghost">
+        {pending ? "Resetting…" : "Reset to pending"}
+      </button>
+      {state.success ? (
+        <span className="type-caption text-success">{state.success}</span>
+      ) : null}
+    </form>
+  );
+}
+
 export function StaffGuestsByRoom({
   guests,
   beds,
+  pendingStayId,
 }: {
   guests: StaffGuestRow[];
   beds: StaffBedInventory[];
+  /** Demo stay that can be reset to pending for replaying the desk story. */
+  pendingStayId?: string;
 }) {
   const rooms = useMemo(() => {
     const guestByBed = new Map(guests.map((g) => [g.bedId, g]));
@@ -91,6 +146,8 @@ export function StaffGuestsByRoom({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [guests, beds]);
 
+  const pending = guests.filter((g) => g.status === "upcoming");
+  const checkedIn = guests.filter((g) => g.status === "checked-in");
   const vacantCount = beds.length - guests.length;
 
   const [open, setOpen] = useState<Record<string, boolean>>(() =>
@@ -102,9 +159,61 @@ export function StaffGuestsByRoom({
 
   return (
     <div className="staff-room-list">
+      {pending.length > 0 ? (
+        <section className="staff-pending mb-6">
+          <h2 className="staff-title">Pending arrivals</h2>
+          <p className="staff-lead">
+            Guests who scanned or entered a PIN — authorise check-in to unlock
+            House, Out, and People.
+          </p>
+          <ul className="staff-pending__list mt-4">
+            {pending.map((guest) => {
+              const photo = resolveGuestPhoto(
+                guest.travellerId,
+                guest.seedAvatarUrl,
+              );
+              return (
+                <li key={guest.stayId} className="staff-pending__row">
+                  <div className="staff-bed-row__avatar">
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo} alt="" />
+                    ) : (
+                      <span>{guest.firstName.slice(0, 1)}</span>
+                    )}
+                  </div>
+                  <div className="staff-bed-row__main">
+                    <p className="staff-bed-row__name">{guest.firstName}</p>
+                    <p className="staff-bed-row__bed">
+                      {guest.roomName} · {guest.bedLabel} · PIN {guest.demoPin}
+                    </p>
+                    <p className="type-caption">
+                      Due {formatStayDate(guest.checkIn)}
+                    </p>
+                  </div>
+                  <CheckInButton stayId={guest.stayId} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : pendingStayId ? (
+        <section className="staff-pending mb-6">
+          <h2 className="staff-title">Desk story replay</h2>
+          <p className="staff-lead">
+            No pending arrivals. Reset River to pending to demo check-in unlock
+            again.
+          </p>
+          <div className="mt-3">
+            <ResetPendingButton stayId={pendingStayId} />
+          </div>
+        </section>
+      ) : null}
+
       <div className="staff-room-list__meta">
         <p>
-          <strong>{guests.length}</strong> guests ·{" "}
+          <strong>{checkedIn.length}</strong> checked in ·{" "}
+          <strong>{pending.length}</strong> pending ·{" "}
           <strong>{beds.length}</strong> beds ·{" "}
           <strong>{vacantCount}</strong> vacant ·{" "}
           <strong>{rooms.length}</strong> rooms
@@ -176,8 +285,12 @@ export function StaffGuestsByRoom({
                     guest.travellerId,
                     guest.seedAvatarUrl,
                   );
+                  const isPending = guest.status === "upcoming";
                   return (
-                    <li key={guest.stayId} className="staff-bed-row">
+                    <li
+                      key={guest.stayId}
+                      className={`staff-bed-row${isPending ? " staff-bed-row--pending" : ""}`}
+                    >
                       <div className="staff-bed-row__avatar">
                         {photo ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -194,8 +307,15 @@ export function StaffGuestsByRoom({
                         <p>In {formatStayDate(guest.checkIn)}</p>
                         <p>Out {formatStayDate(guest.checkOut)}</p>
                       </div>
-                      {!photo ? (
+                      {isPending ? (
+                        <span className="staff-bed-row__badge staff-bed-row__badge--pending">
+                          Pending
+                        </span>
+                      ) : !photo ? (
                         <span className="staff-bed-row__badge">No photo</span>
+                      ) : null}
+                      {isPending ? (
+                        <CheckInButton stayId={guest.stayId} />
                       ) : null}
                     </li>
                   );

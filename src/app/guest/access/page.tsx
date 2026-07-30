@@ -27,11 +27,19 @@ function AccessMark() {
   );
 }
 
-export default async function GuestAccessPage() {
+export default async function GuestAccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string; pin?: string; hostel?: string }>;
+}) {
   const stayId = await getGuestStayId();
   if (stayId) {
     redirect("/guest");
   }
+
+  const params = await searchParams;
+  const initialHostelCode = params.code ?? params.hostel;
+  const initialPin = params.pin;
 
   return (
     <GuestPageShell showNav={false}>
@@ -81,7 +89,10 @@ export default async function GuestAccessPage() {
             People
           </li>
         </ul>
-        <GuestAccessForm />
+        <GuestAccessForm
+          initialHostelCode={initialHostelCode}
+          initialPin={initialPin}
+        />
       </div>
     </GuestPageShell>
   );

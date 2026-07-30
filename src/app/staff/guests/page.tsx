@@ -7,11 +7,15 @@ import {
 import { StaffPageShell } from "@/components/staff/StaffPageShell";
 import {
   beds as allBeds,
-  getActiveStaysForHostel,
   getTravellerById,
   rooms as allRooms,
 } from "@/data/demo/seed";
 import { getStaffHostel } from "@/data/demo/staff-store";
+import {
+  getActiveStaysLive,
+  getPendingStaysLive,
+  listLiveStaysForHostel,
+} from "@/data/demo/stay-store";
 import { getStaffHostelId } from "@/lib/staff-actions";
 import { redirect } from "next/navigation";
 
@@ -29,8 +33,15 @@ export default async function StaffGuestsPage() {
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const hostelBeds = allBeds.filter((b) => roomIds.has(b.roomId));
 
-  const activeStays = getActiveStaysForHostel(hostel.id);
-  const guests = activeStays.flatMap((stay): StaffGuestRow[] => {
+  const rosterStays = [
+    ...getPendingStaysLive(hostel.id),
+    ...getActiveStaysLive(hostel.id),
+  ];
+  // Dedupe if a stay somehow appears in both
+  const seen = new Set<string>();
+  const guests = rosterStays.flatMap((stay): StaffGuestRow[] => {
+    if (seen.has(stay.id)) return [];
+    seen.add(stay.id);
     const traveller = getTravellerById(stay.travellerId);
     const room = hostelRooms.find((r) => r.id === stay.roomId);
     const bed = hostelBeds.find((b) => b.id === stay.bedId);
@@ -47,6 +58,8 @@ export default async function StaffGuestsPage() {
         bedLabel: bed.label,
         checkIn: stay.checkIn,
         checkOut: stay.checkOut,
+        status: stay.status,
+        demoPin: stay.demoPin,
       },
     ];
   });
@@ -61,6 +74,10 @@ export default async function StaffGuestsPage() {
     };
   });
 
+  const riverStay = listLiveStaysForHostel(hostel.id).find(
+    (s) => s.travellerId === "trv_river",
+  );
+
   return (
     <StaffPageShell hostelName={hostel.name}>
       <main className="staff-ops__main">
@@ -68,12 +85,16 @@ export default async function StaffGuestsPage() {
           <p className="staff-kicker">Guests</p>
           <h1 className="staff-page-title">In-house roster</h1>
           <p className="staff-lead">
-            Foldable rooms with every bed — occupied and vacant. Photos sync from
-            guest You uploads.
+            Pending arrivals need a desk Check in before House / Out / People
+            unlock. Photos sync from guest You uploads.
           </p>
         </header>
         <div className="staff-panel">
-          <StaffGuestsByRoom guests={guests} beds={beds} />
+          <StaffGuestsByRoom
+            guests={guests}
+            beds={beds}
+            pendingStayId={riverStay?.id}
+          />
         </div>
       </main>
     </StaffPageShell>

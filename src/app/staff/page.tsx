@@ -10,6 +10,7 @@ import {
   getStaffHostel,
   listStaffAnnouncements,
 } from "@/data/demo/staff-store";
+import { getPendingStaysLive } from "@/data/demo/stay-store";
 import { getStaffHostelId } from "@/lib/staff-actions";
 import { redirect } from "next/navigation";
 
@@ -24,6 +25,7 @@ export default async function StaffOverviewPage() {
   if (!hostel) redirect("/staff/access");
 
   const activeStays = getActiveStaysForHostel(hostel.id);
+  const pendingStays = getPendingStaysLive(hostel.id);
   const announcements = listStaffAnnouncements(hostel.id);
   const now = new Date();
   const liveNotices = announcements.filter(
@@ -39,36 +41,37 @@ export default async function StaffOverviewPage() {
             <p className="staff-kicker">Control center</p>
             <h1 className="staff-page-title">Today at {hostel.name}</h1>
             <p className="staff-lead">
-              Ops console for guest appearance, house content, and in-house
-              guests — separate from the guest chapter app.
+              Desk story: Setup → Invite → Check in. Guests scan, enter a PIN,
+              then unlock after you authorise arrival.
             </p>
           </div>
         </header>
 
         <div className="staff-mega">
-          <Link href="/staff/guests" className="staff-mega__primary">
-            <p className="staff-kicker">Guests</p>
-            <h2 className="staff-title">{activeStays.length} checked in</h2>
+          <Link href="/staff/invite" className="staff-mega__primary">
+            <p className="staff-kicker">Invite</p>
+            <h2 className="staff-title">Get guests in &lt;30s</h2>
             <p className="staff-lead">
-              Across {roomCount} rooms — foldable room lists with beds, photos,
-              and stay dates.
+              QR and short link with hostel code prefilled, plus printable stay
+              PINs for the desk.
             </p>
-            <span className="staff-mega__cta">Open guest roster →</span>
+            <span className="staff-mega__cta">Open invite desk →</span>
           </Link>
           <div className="staff-mega__stack">
-            <Link href="/staff/appearance" className="staff-mega__card">
-              <p className="staff-kicker">Guest app</p>
-              <h3 className="staff-title">Appearance</h3>
+            <Link href="/staff/setup" className="staff-mega__card">
+              <p className="staff-kicker">Setup</p>
+              <h3 className="staff-title">Hostel profile</h3>
               <p className="staff-lead">
-                Colour sets, hostel name, passport & wheel toggles.
+                Name, address, Wi‑Fi, door codes, check-in times.
               </p>
             </Link>
-            <Link href="/staff/house" className="staff-mega__card">
-              <p className="staff-kicker">House</p>
-              <h3 className="staff-title">Content & notices</h3>
+            <Link href="/staff/guests" className="staff-mega__card">
+              <p className="staff-kicker">Guests</p>
+              <h3 className="staff-title">
+                {pendingStays.length} pending · {activeStays.length} in
+              </h3>
               <p className="staff-lead">
-                Wi‑Fi, hours, and {liveNotices} live notice
-                {liveNotices === 1 ? "" : "s"} today.
+                Check in pending arrivals to unlock House / Out / People.
               </p>
             </Link>
           </div>
@@ -76,16 +79,27 @@ export default async function StaffOverviewPage() {
             <div>
               <p className="staff-kicker">Quick snapshot</p>
               <p className="type-body-sm">
-                {activeStays.slice(0, 3).map((s) => {
-                  const t = getTravellerById(s.travellerId);
-                  return t?.firstName;
-                }).filter(Boolean).join(" · ")}
+                {roomCount} rooms · {liveNotices} live notice
+                {liveNotices === 1 ? "" : "s"} ·{" "}
+                {activeStays
+                  .slice(0, 3)
+                  .map((s) => getTravellerById(s.travellerId)?.firstName)
+                  .filter(Boolean)
+                  .join(" · ")}
                 {activeStays.length > 3 ? " · …" : ""}
               </p>
             </div>
-            <Link href="/staff/guests" className="staff-ops__primary">
-              View all guests
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/staff/appearance" className="staff-ops__ghost">
+                Guest app
+              </Link>
+              <Link href="/staff/house" className="staff-ops__ghost">
+                House content
+              </Link>
+              <Link href="/staff/guests" className="staff-ops__primary">
+                View roster
+              </Link>
+            </div>
           </div>
         </div>
       </main>

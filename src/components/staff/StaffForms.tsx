@@ -56,6 +56,11 @@ export function HouseContentForm({ hostel }: { hostel: Hostel }) {
           label="Reception hours"
           defaultValue={hostel.receptionHours}
         />
+        <Field
+          name="checkInTime"
+          label="Check-in time"
+          defaultValue={hostel.checkInTime}
+        />
         <Field name="checkoutTime" label="Checkout time" defaultValue={hostel.checkoutTime} />
         <Field name="kitchenHours" label="Kitchen hours" defaultValue={hostel.kitchenHours} />
         <Field name="quietHours" label="Quiet hours" defaultValue={hostel.quietHours} />

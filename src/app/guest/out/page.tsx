@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { GuestChapterLocked } from "@/components/guest/GuestChapterLocked";
 import { OutExperience, type OutLayer } from "@/components/guest/OutExperience";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
 import { events, getStayBundle, recommendations } from "@/data/demo/seed";
+import { getLiveHostel } from "@/data/demo/staff-store";
+import { isStayUnlocked } from "@/data/demo/stay-store";
 import { getGuestStayId } from "@/lib/guest-actions";
 import { redirect } from "next/navigation";
 
@@ -20,19 +23,29 @@ export default async function GuestOutPage({
   const bundle = getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
+  const hostel = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
+
+  if (!isStayUnlocked(bundle.stay)) {
+    return (
+      <GuestPageShell hostelId={hostel.id} showNav>
+        <GuestChapterLocked chapter="Out" />
+      </GuestPageShell>
+    );
+  }
+
   const params = await searchParams;
   const initialLayer: OutLayer =
     params.layer === "happening" ? "happening" : "places";
 
   const places = recommendations.filter(
-    (r) => !r.hostelId || r.hostelId === bundle.hostel.id,
+    (r) => !r.hostelId || r.hostelId === hostel.id,
   );
-  const hostelEvents = events.filter((e) => e.hostelId === bundle.hostel.id);
+  const hostelEvents = events.filter((e) => e.hostelId === hostel.id);
 
   return (
-    <GuestPageShell layout="map" hostelId={bundle.hostel.id}>
+    <GuestPageShell layout="map" hostelId={hostel.id}>
       <OutExperience
-        hostel={bundle.hostel}
+        hostel={hostel}
         places={places}
         events={hostelEvents}
         initialLayer={initialLayer}

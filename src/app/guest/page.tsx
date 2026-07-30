@@ -7,9 +7,11 @@ import {
   HouseStageHint,
 } from "@/components/guest/HouseAsideHeader";
 import { HouseStayExperience } from "@/components/guest/HouseStayExperience";
+import { PreCheckInTrip } from "@/components/guest/PreCheckInTrip";
 import type { HouseStayData } from "@/components/guest/stay-types";
 import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
+import { isStayUnlocked } from "@/data/demo/stay-store";
 import {
   buildGuestHome,
   formatDayTime,
@@ -32,12 +34,21 @@ export default async function GuestHousePage() {
   const bundle = getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
+  const hostel = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
+  const { stay, traveller } = bundle;
+
+  if (!isStayUnlocked(stay)) {
+    return (
+      <GuestPageShell hostelId={hostel.id} showNav>
+        <PreCheckInTrip hostel={hostel} stay={stay} traveller={traveller} />
+      </GuestPageShell>
+    );
+  }
+
   const home = buildGuestHome(stayId);
   if (!home) redirect("/guest/access");
 
-  const { room, bed, stay, traveller, announcement, nextEvent, greeting } =
-    home;
-  const hostel = getLiveHostel(stay.hostelId) ?? bundle.hostel;
+  const { room, bed, announcement, nextEvent, greeting } = home;
   const nights = nightsRemaining(stay.checkOut);
   const checkoutLabel = formatStayDate(stay.checkOut);
   const checkInLabel = formatStayDate(stay.checkIn);
