@@ -35,6 +35,7 @@ export interface Hostel {
   wifiNetwork: string;
   wifiPassword: string;
   receptionHours: string;
+  checkInTime: string;
   checkoutTime: string;
   breakfastInfo: string;
   kitchenHours: string;

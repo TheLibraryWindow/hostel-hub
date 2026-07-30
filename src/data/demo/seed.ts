@@ -9,6 +9,11 @@ import {
   gardenStays,
   gardenTravellers,
 } from "@/data/demo/garden-occupancy";
+import {
+  findLiveStayByAccess,
+  getActiveStaysLive,
+  getLiveStay,
+} from "@/data/demo/stay-store";
 import type {
   Announcement,
   Bed,
@@ -21,7 +26,12 @@ import type {
   Traveller,
 } from "@/lib/types";
 
-export { DEMO_HOSTEL_CODE, DEMO_STAFF_PIN, DEMO_STAY_PIN };
+export {
+  DEMO_HOSTEL_CODE,
+  DEMO_PENDING_PIN,
+  DEMO_STAFF_PIN,
+  DEMO_STAY_PIN,
+} from "@/data/demo/credentials";
 
 export const hostels: Hostel[] = [
   {
@@ -41,6 +51,7 @@ export const hostels: Hostel[] = [
     wifiNetwork: "GardenHostel-Guest",
     wifiPassword: "malasana2026",
     receptionHours: "08:00 – 23:00",
+    checkInTime: "15:00",
     checkoutTime: "11:00",
     breakfastInfo: "Continental breakfast 08:00 – 10:00 in the courtyard kitchen.",
     kitchenHours: "07:00 – 22:00",
@@ -604,22 +615,13 @@ export const recommendations: Recommendation[] = [
 ];
 
 export function findStayByAccess(hostelCode: string, pin: string): Stay | null {
-  const hostel = hostels.find(
-    (h) => h.code.toLowerCase() === hostelCode.trim().toLowerCase(),
-  );
+  const hostel = findHostelByCode(hostelCode);
   if (!hostel) return null;
-
-  const stay = stays.find(
-    (s) =>
-      s.hostelId === hostel.id &&
-      s.demoPin === pin.trim() &&
-      new Date(s.accessExpiresAt) > new Date(),
-  );
-  return stay ?? null;
+  return findLiveStayByAccess(hostel.id, pin);
 }
 
 export function getStayBundle(stayId: string) {
-  const stay = stays.find((s) => s.id === stayId);
+  const stay = getLiveStay(stayId);
   if (!stay) return null;
 
   const hostel = hostels.find((h) => h.id === stay.hostelId);
@@ -647,13 +649,7 @@ export function verifyStaffAccess(hostelCode: string, pin: string): Hostel | nul
 }
 
 export function getActiveStaysForHostel(hostelId: string, now = new Date()) {
-  return stays.filter(
-    (s) =>
-      s.hostelId === hostelId &&
-      s.status === "checked-in" &&
-      new Date(s.checkIn) <= now &&
-      new Date(s.checkOut) >= now,
-  );
+  return getActiveStaysLive(hostelId, now);
 }
 
 export function getTravellerById(id: string): Traveller | undefined {

@@ -1,4 +1,4 @@
-import { DEMO_STAY_PIN } from "@/data/demo/credentials";
+import { DEMO_PENDING_PIN, DEMO_STAY_PIN } from "@/data/demo/credentials";
 import type { Bed, Room, Stay, Traveller } from "@/lib/types";
 
 const HOSTEL = "hst_garden_mad";
@@ -323,6 +323,15 @@ const GUEST_SEEDS: GuestSeed[] = [
     interests: ["drawing", "plants"],
     avatarIndex: 10,
   },
+  {
+    id: "trv_river",
+    firstName: "River",
+    languages: ["English", "French"],
+    homeCity: "Lyon",
+    bio: "Arriving this afternoon — first time in Malasaña.",
+    interests: ["markets", "walking"],
+    avatarIndex: 3,
+  },
 ];
 
 export const gardenTravellers: Traveller[] = GUEST_SEEDS.map((g) => ({
@@ -337,27 +346,33 @@ export const gardenTravellers: Traveller[] = GUEST_SEEDS.map((g) => ({
     : {}),
 }));
 
-/** Assign each guest a unique bed across rooms; Maya keeps demo PIN. */
+/** Assign each guest a unique bed across rooms; Maya keeps demo PIN; River is pending. */
 const BED_ASSIGNMENTS = gardenBeds.slice(0, GUEST_SEEDS.length);
 
 export const gardenStays: Stay[] = GUEST_SEEDS.map((g, i) => {
   const bed = BED_ASSIGNMENTS[i]!;
-  const checkInOffset = -((i % 5) + 1);
-  const nights = 2 + (i % 5);
+  const isPending = g.id === "trv_river";
+  const checkInOffset = isPending ? 0 : -((i % 5) + 1);
+  const nights = isPending ? 3 : 2 + (i % 5);
   return {
     id: `stay_${g.id.replace("trv_", "")}_garden`,
     hostelId: HOSTEL,
     travellerId: g.id,
     roomId: bed.roomId,
     bedId: bed.id,
-    checkIn: isoDaysFromNow(checkInOffset, 14 + (i % 4)),
+    checkIn: isoDaysFromNow(checkInOffset, isPending ? 15 : 14 + (i % 4)),
     checkOut: isoDaysFromNow(checkInOffset + nights, 11),
-    status: "checked-in" as const,
-    demoPin: g.id === "trv_maya" ? DEMO_STAY_PIN : String(100000 + i).slice(0, 6),
+    status: isPending ? ("upcoming" as const) : ("checked-in" as const),
+    demoPin:
+      g.id === "trv_maya"
+        ? DEMO_STAY_PIN
+        : g.id === "trv_river"
+          ? DEMO_PENDING_PIN
+          : String(100000 + i).slice(0, 6),
     accessExpiresAt: isoDaysFromNow(checkInOffset + nights + 1, 12),
   };
 });
 
-if (gardenTravellers.length !== 27) {
-  throw new Error(`Expected 27 demo guests, got ${gardenTravellers.length}`);
+if (gardenTravellers.length !== 28) {
+  throw new Error(`Expected 28 demo guests, got ${gardenTravellers.length}`);
 }
