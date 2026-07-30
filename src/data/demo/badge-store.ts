@@ -29,7 +29,7 @@ export type WheelPrize = {
   icon: "cup" | "clock" | "sticker" | "pot" | "glass" | "shirt";
 };
 
-/** Badge titles match stay section / bubble labels. */
+/** Badge titles match House guide topics (glance + sections). */
 export const HOUSE_BADGES: {
   id: HouseBadgeId;
   title: string;
@@ -88,7 +88,7 @@ export const WHEEL_PRIZES: WheelPrize[] = [
 export type HouseRewardState = {
   stayId: string;
   earned: HouseBadgeId[];
-  /** Bubbles the guest has released at least once (badge task). */
+  /** Sections / glance items the guest has viewed (stamp task). */
   opened: StayBubbleId[];
   wheelUnlocked: boolean;
   spun: boolean;
@@ -175,7 +175,7 @@ export function saveHouseRewardState(state: HouseRewardState): HouseRewardState 
   return state;
 }
 
-/** Earn badge on first successful open/release of a stay bubble. */
+/** Earn stamp/badge on first open of a House fundamental. */
 export function recordBubbleOpen(
   stayId: string,
   bubbleId: StayBubbleId,
@@ -197,7 +197,15 @@ export function recordBubbleOpen(
   });
 }
 
-/** @deprecated use recordBubbleOpen */
+/** Alias — stamps are the badges. */
+export function recordStamp(
+  stayId: string,
+  id: StayBubbleId,
+): HouseRewardState {
+  return recordBubbleOpen(stayId, id);
+}
+
+/** @deprecated use recordBubbleOpen / recordStamp */
 export function recordBubblePop(
   stayId: string,
   bubbleId: StayBubbleId,

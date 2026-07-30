@@ -68,12 +68,12 @@ export function DemoToolbar({
 
   function goGuest() {
     window.localStorage.setItem(ROLE_KEY, "guest");
-    router.push("/guest");
+    router.push("/guest/access");
   }
 
   function goStaff() {
     window.localStorage.setItem(ROLE_KEY, "staff");
-    router.push("/staff");
+    router.push("/staff/access");
   }
 
   if (!ready) {

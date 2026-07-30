@@ -7,7 +7,7 @@ import {
   HouseStageHint,
 } from "@/components/guest/HouseAsideHeader";
 import { HouseStayExperience } from "@/components/guest/HouseStayExperience";
-import type { StayOrbitData } from "@/components/guest/StayOrbit";
+import type { HouseStayData } from "@/components/guest/stay-types";
 import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
 import {
@@ -42,7 +42,7 @@ export default async function GuestHousePage() {
   const checkoutLabel = formatStayDate(stay.checkOut);
   const checkInLabel = formatStayDate(stay.checkIn);
 
-  const orbitData: StayOrbitData = {
+  const orbitData: HouseStayData = {
     hostelName: hostel.name,
     city: hostel.city,
     neighbourhood: hostel.neighbourhood,
@@ -94,9 +94,7 @@ export default async function GuestHousePage() {
             </div>
           ) : null}
 
-          <div className="mt-5 animate-fade-rise animate-delay-1">
-            <HouseRewardRail stayId={stay.id} hostelId={hostel.id} />
-          </div>
+          <HouseRewardRail stayId={stay.id} hostelId={hostel.id} />
 
           {nextEvent ? (
             <Link
@@ -153,7 +151,7 @@ export default async function GuestHousePage() {
             >
               <p className="type-label text-text-muted">You</p>
               <p className="mt-2 type-card">Your stay profile</p>
-              <p className="mt-1 type-caption">Languages, posts, wheel</p>
+              <p className="mt-1 type-caption">Languages, posts, passport</p>
             </Link>
           </nav>
         </div>
@@ -162,7 +160,7 @@ export default async function GuestHousePage() {
           className="guest-house__stage mt-6 animate-fade-rise animate-delay-2"
           aria-label="Stay essentials"
         >
-          <HouseStageHint hostelId={hostel.id} />
+          <HouseStageHint />
           <HouseStayExperience
             hostelId={hostel.id}
             stayId={stay.id}

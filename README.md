@@ -13,8 +13,8 @@ Digital operating system for independent hostels, and a personal travel companio
 
 1. Run `npm run dev`
 2. Open [http://localhost:3000](http://localhost:3000)
-3. Choose **Guest access** / **Try the demo**
-4. Use hostel code `GARDEN-MAD` and PIN `482916` (pre-filled)
+3. Choose **Guest access** / **Open a stay**
+4. Use hostel code `GARDEN-MAD` and PIN `482916` (pre-filled on `/guest/access`)
 
 ## Demo reception access
 

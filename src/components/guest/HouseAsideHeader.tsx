@@ -1,6 +1,5 @@
 "use client";
 
-import { useGuestAppearance } from "@/components/guest/GuestAppearanceProvider";
 import { HostelDisplayName } from "@/components/guest/HostelDisplayName";
 import { StatusChip } from "@/components/ui/StatusChip";
 
@@ -39,13 +38,10 @@ export function HouseAsideHeader({
   );
 }
 
-export function HouseStageHint({ hostelId }: { hostelId: string }) {
-  const { bubblesEnabled } = useGuestAppearance(hostelId);
+export function HouseStageHint() {
   return (
     <p className="mb-3 type-label text-text-muted">
-      {bubblesEnabled
-        ? "Your room · tap to release · drag back to close"
-        : "Your room · expand a section for details"}
+      Stay essentials · glance first, then browse by need
     </p>
   );
 }

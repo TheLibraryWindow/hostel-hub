@@ -93,7 +93,7 @@ function PrizeIcon({ icon }: { icon: WheelPrize["icon"] }) {
   }
 }
 
-/** Light progress strip on House — links to You for the wheel. */
+/** Light progress strip on House — links to You for the passport + wheel. */
 export function HouseRewardRail({
   stayId,
   hostelId,
@@ -107,18 +107,21 @@ export function HouseRewardRail({
   const total = HOUSE_BADGES.length;
   const complete = earned >= total;
 
+  // bubblesEnabled → passport / rewards visible
+  if (!appearance.bubblesEnabled) return null;
+
   return (
     <section
-      className="animate-fade-rise border-l-2 border-accent-primary pl-4"
-      aria-label="House badges"
+      className="mt-5 animate-fade-rise border-l-2 border-accent-primary pl-4"
+      aria-label="Stay passport"
     >
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <p className="type-label text-text-muted">House badges</p>
+          <p className="type-label text-text-muted">Stay passport</p>
           <p className="mt-1 type-body-sm font-medium text-text-primary">
             {complete
-              ? "All sections explored"
-              : `Open stay sections · ${earned}/${total}`}
+              ? "All stamps collected"
+              : `Open keys to stamp · ${earned}/${total}`}
           </p>
         </div>
         <Link
@@ -127,10 +130,10 @@ export function HouseRewardRail({
         >
           {appearance.wheelEnabled && complete
             ? "Spin on You →"
-            : "You →"}
+            : "Passport →"}
         </Link>
       </div>
-      <ul className="mt-3 flex flex-wrap gap-2" aria-label="Badge progress">
+      <ul className="mt-3 flex flex-wrap gap-2" aria-label="Stamp progress">
         {HOUSE_BADGES.map((badge) => {
           const got = state.earned.includes(badge.id);
           return (
@@ -165,7 +168,8 @@ export function YouRewardsPanel({
   const unlocked = state.wheelUnlocked;
   const done = state.spun && prize;
   const n = WHEEL_PRIZES.length;
-  const showWheel = appearance.wheelEnabled;
+  const showRewards = appearance.bubblesEnabled;
+  const showWheel = appearance.wheelEnabled && showRewards;
 
   const onSpin = useCallback(() => {
     if (!showWheel || !unlocked || state.spun || spinning) return;
@@ -181,24 +185,26 @@ export function YouRewardsPanel({
     window.setTimeout(() => setSpinning(false), 3000);
   }, [stayId, unlocked, state.spun, spinning, n, showWheel]);
 
+  if (!showRewards) return null;
+
   return (
     <div className="space-y-6 animate-fade-rise animate-delay-1">
-      <section aria-labelledby="you-badges">
-        <h2 id="you-badges" className="type-section">
-          House badges
+      <section aria-labelledby="you-passport">
+        <h2 id="you-passport" className="type-section">
+          Stay passport
         </h2>
         <p className="mt-1 type-body-sm text-text-secondary">
-          Earned when you open stay sections on House.{" "}
+          Stamps as you read House sections.{" "}
           {state.earned.length}/{HOUSE_BADGES.length} collected
           {showWheel && unlocked ? " · wheel unlocked" : ""}.
         </p>
-        <ul className="mt-3 flex flex-wrap gap-2">
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Passport stamps">
           {HOUSE_BADGES.map((badge) => {
             const got = state.earned.includes(badge.id);
             return (
               <li key={badge.id}>
                 <span
-                  className={`house-badge house-badge--${badge.tone}${got ? " house-badge--earned" : ""}`}
+                  className={`house-badge house-badge--passport house-badge--${badge.tone}${got ? " house-badge--earned" : ""}`}
                 >
                   {badge.title}
                 </span>
@@ -219,14 +225,14 @@ export function YouRewardsPanel({
             ? "Perk unlocked"
             : unlocked
               ? "Spin for a house perk"
-              : "Locked until all badges"}
+              : "Locked until all stamps"}
         </h2>
         <p className="mt-1 type-caption max-w-sm">
           {done
             ? prize.detail
             : unlocked
               ? "Demo spin — show reception if you claim a perk."
-              : `Open every stay section on House to unlock (${state.earned.length}/${HOUSE_BADGES.length}).`}
+              : `Read every House section to unlock (${state.earned.length}/${HOUSE_BADGES.length}).`}
         </p>
 
         <div className="mt-6 flex flex-col items-center gap-5">

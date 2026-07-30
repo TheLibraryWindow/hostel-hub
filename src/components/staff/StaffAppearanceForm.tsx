@@ -198,9 +198,9 @@ export function StaffAppearanceForm({ hostelId }: { hostelId: string }) {
 
           <div className="staff-field staff-field--toggle">
             <div>
-              <span>House bubble experience</span>
+              <span>Passport &amp; rewards</span>
               <p className="staff-hint">
-                Off = accordion stay sections only. On = floating bubbles.
+                Off hides stay stamps and the reward wheel on guest House / You.
               </p>
             </div>
             <button
@@ -270,7 +270,7 @@ export function StaffAppearanceForm({ hostelId }: { hostelId: string }) {
           </div>
         </div>
         <p className="mt-4 staff-hint">
-          Bubbles{" "}
+          Passport{" "}
           <strong>{appearance.bubblesEnabled ? "on" : "off"}</strong>
           {" · "}
           Wheel <strong>{appearance.wheelEnabled ? "on" : "off"}</strong>

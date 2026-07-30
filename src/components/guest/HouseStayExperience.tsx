@@ -2,11 +2,10 @@
 
 import { useMemo } from "react";
 import { useGuestAppearance } from "@/components/guest/GuestAppearanceProvider";
-import { ClassicStayPanel } from "@/components/guest/ClassicStayPanel";
-import { ExpandedRoomCard } from "@/components/guest/ExpandedRoomCard";
-import type { StayOrbitData } from "@/components/guest/StayOrbit";
+import { HouseGuide } from "@/components/guest/HouseGuide";
+import type { HouseStayData } from "@/components/guest/stay-types";
 
-/** Picks bubble stage vs classic accordion from staff appearance settings. */
+/** House stay reference — appearance only affects display name (and rewards elsewhere). */
 export function HouseStayExperience({
   hostelId,
   stayId,
@@ -14,7 +13,7 @@ export function HouseStayExperience({
 }: {
   hostelId: string;
   stayId: string;
-  data: StayOrbitData;
+  data: HouseStayData;
 }) {
   const appearance = useGuestAppearance(hostelId);
   const liveData = useMemo(
@@ -25,8 +24,5 @@ export function HouseStayExperience({
     [data, appearance.displayName],
   );
 
-  if (!appearance.bubblesEnabled) {
-    return <ClassicStayPanel data={liveData} />;
-  }
-  return <ExpandedRoomCard data={liveData} stayId={stayId} />;
+  return <HouseGuide data={liveData} stayId={stayId} />;
 }

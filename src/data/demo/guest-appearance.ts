@@ -66,7 +66,7 @@ export type GuestAppearance = {
   paletteId: ColourPaletteId;
   accentPrimary: string;
   accentSecondary: string;
-  bubblesEnabled: boolean;
+  bubblesEnabled: boolean; // storage key — passport & rewards visible on guest
   wheelEnabled: boolean;
 };
 
