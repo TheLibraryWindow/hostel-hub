@@ -2,6 +2,7 @@
 import { HouseRewardRail } from "@/components/guest/HouseRewards";
 import { AnnouncementBanner } from "@/components/guest/AnnouncementBanner";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
+import { GuestReportIssueForm } from "@/components/guest/GuestReportIssueForm";
 import { HouseAsideHeader } from "@/components/guest/HouseAsideHeader";
 import { HouseCheckInCard } from "@/components/guest/HouseCheckInCard";
 import { NextOutCard, NextOutFallback } from "@/components/guest/NextOutCard";
@@ -88,6 +89,14 @@ export default async function GuestHousePage() {
         </div>
 
         <HouseRewardRail stayId={stay.id} hostelId={hostel.id} />
+
+        <div className="mt-5">
+          <GuestReportIssueForm
+            roomLabel={
+              stay.hideRoomFromGuest ? undefined : `${room.name} · ${bed.label}`
+            }
+          />
+        </div>
       </div>
     </GuestPageShell>
   );

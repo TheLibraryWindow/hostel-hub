@@ -14,10 +14,29 @@ import {
   updateHostelProfile,
   updateHouseInfoCard,
 } from "@/data/demo/staff-store";
+import {
+  createBedTurn,
+  createFaultTicket,
+  createGuestRequest,
+  createLostFoundItem,
+  setBedTurnStatus,
+  setFaultTicketSeverity,
+  setFaultTicketStatus,
+  setGuestRequestStatus,
+  setLostFoundStatus,
+} from "@/data/demo/house-ops-store";
 import { checkInStay, resetStayToUpcoming } from "@/data/demo/stay-store";
 import { verifyStaffAccess } from "@/data/demo/seed";
 import { guestInfoHref, STAFF_SESSION_COOKIE } from "@/lib/guest";
-import type { HouseInfoIconId } from "@/lib/types";
+import type {
+  BedTurnStatus,
+  FaultSeverity,
+  FaultStatus,
+  GuestRequestKind,
+  GuestRequestStatus,
+  HouseInfoIconId,
+  LostFoundStatus,
+} from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -75,6 +94,7 @@ export type StaffFormState = {
 
 function revalidateGuestAndStaff() {
   revalidatePath("/staff");
+  revalidatePath("/staff/house");
   revalidatePath("/staff/admin");
   revalidatePath("/staff/admin/profile");
   revalidatePath("/staff/admin/appearance");
@@ -469,4 +489,283 @@ export async function toggleStaffHandoverResolved(
   return {
     success: resolved ? "Marked resolved." : "Reopened for the desk.",
   };
+}
+
+const FAULT_SEVERITIES = new Set<FaultSeverity>([
+  "low",
+  "medium",
+  "high",
+  "urgent",
+]);
+const FAULT_STATUSES = new Set<FaultStatus>(["open", "in-progress", "done"]);
+const TURN_STATUSES = new Set<BedTurnStatus>(["dirty", "cleaning", "ready"]);
+const LOST_FOUND_STATUSES = new Set<LostFoundStatus>([
+  "found",
+  "claimed",
+  "disposed",
+]);
+const REQUEST_KINDS = new Set<GuestRequestKind>([
+  "late-checkout",
+  "room-move",
+  "extra-towels",
+  "other",
+]);
+const REQUEST_STATUSES = new Set<GuestRequestStatus>([
+  "open",
+  "approved",
+  "declined",
+  "done",
+]);
+
+export async function createStaffFaultTicket(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const title = String(formData.get("title") ?? "").trim();
+  const detail = String(formData.get("detail") ?? "").trim();
+  if (title.length < 3 || detail.length < 6) {
+    return { error: "Add a clear title and enough detail for maintenance." };
+  }
+
+  const severityRaw = String(formData.get("severity") ?? "medium").trim();
+  const severity = FAULT_SEVERITIES.has(severityRaw as FaultSeverity)
+    ? (severityRaw as FaultSeverity)
+    : "medium";
+
+  createFaultTicket({
+    hostelId,
+    title,
+    detail,
+    location: String(formData.get("location") ?? "").trim(),
+    severity,
+    reportedBy: String(formData.get("reportedBy") ?? "").trim() || "Desk",
+  });
+
+  revalidateGuestAndStaff();
+  return { success: "Fault ticket opened." };
+}
+
+export async function setStaffFaultStatus(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const ticketId = String(formData.get("ticketId") ?? "").trim();
+  const statusRaw = String(formData.get("status") ?? "").trim();
+  if (!ticketId || !FAULT_STATUSES.has(statusRaw as FaultStatus)) {
+    return { error: "Could not update that ticket." };
+  }
+
+  const updated = setFaultTicketStatus(
+    hostelId,
+    ticketId,
+    statusRaw as FaultStatus,
+  );
+  if (!updated) return { error: "Could not update that ticket." };
+
+  revalidateGuestAndStaff();
+  return {
+    success:
+      statusRaw === "done"
+        ? "Marked done."
+        : statusRaw === "in-progress"
+          ? "Marked in progress."
+          : "Reopened.",
+  };
+}
+
+export async function setStaffFaultSeverity(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const ticketId = String(formData.get("ticketId") ?? "").trim();
+  const severityRaw = String(formData.get("severity") ?? "").trim();
+  if (!ticketId || !FAULT_SEVERITIES.has(severityRaw as FaultSeverity)) {
+    return { error: "Could not update severity." };
+  }
+
+  const updated = setFaultTicketSeverity(
+    hostelId,
+    ticketId,
+    severityRaw as FaultSeverity,
+  );
+  if (!updated) return { error: "Could not update severity." };
+
+  revalidateGuestAndStaff();
+  return { success: "Severity updated." };
+}
+
+export async function setStaffBedTurnStatus(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const turnId = String(formData.get("turnId") ?? "").trim();
+  const statusRaw = String(formData.get("status") ?? "").trim();
+  if (!turnId || !TURN_STATUSES.has(statusRaw as BedTurnStatus)) {
+    return { error: "Could not update turn status." };
+  }
+
+  const updated = setBedTurnStatus(
+    hostelId,
+    turnId,
+    statusRaw as BedTurnStatus,
+  );
+  if (!updated) return { error: "Could not update turn status." };
+
+  revalidateGuestAndStaff();
+  return {
+    success:
+      statusRaw === "ready"
+        ? "Bed marked ready."
+        : statusRaw === "cleaning"
+          ? "Cleaning started."
+          : "Marked dirty.",
+  };
+}
+
+export async function createStaffBedTurn(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const roomId = String(formData.get("roomId") ?? "").trim();
+  const bedId = String(formData.get("bedId") ?? "").trim();
+  if (!roomId || !bedId) {
+    return { error: "Pick a room and bed." };
+  }
+
+  const created = createBedTurn({
+    hostelId,
+    roomId,
+    bedId,
+    note: String(formData.get("note") ?? "").trim() || undefined,
+    reason: "manual",
+    status: "dirty",
+  });
+  if (!created) return { error: "Could not create that turn." };
+
+  revalidateGuestAndStaff();
+  return { success: "Clean turn added." };
+}
+
+export async function createStaffLostFound(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const description = String(formData.get("description") ?? "").trim();
+  const locationFound = String(formData.get("locationFound") ?? "").trim();
+  if (description.length < 3 || locationFound.length < 2) {
+    return { error: "Describe the item and where it was found." };
+  }
+
+  createLostFoundItem({
+    hostelId,
+    description,
+    locationFound,
+    loggedBy: String(formData.get("loggedBy") ?? "").trim() || "Desk",
+  });
+
+  revalidateGuestAndStaff();
+  return { success: "Logged in lost & found." };
+}
+
+export async function setStaffLostFoundStatus(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const itemId = String(formData.get("itemId") ?? "").trim();
+  const statusRaw = String(formData.get("status") ?? "").trim();
+  if (!itemId || !LOST_FOUND_STATUSES.has(statusRaw as LostFoundStatus)) {
+    return { error: "Could not update that item." };
+  }
+
+  const updated = setLostFoundStatus(
+    hostelId,
+    itemId,
+    statusRaw as LostFoundStatus,
+    String(formData.get("claimedBy") ?? "").trim() || undefined,
+  );
+  if (!updated) return { error: "Could not update that item." };
+
+  revalidateGuestAndStaff();
+  return {
+    success:
+      statusRaw === "claimed"
+        ? "Marked claimed."
+        : statusRaw === "disposed"
+          ? "Marked disposed."
+          : "Back in found.",
+  };
+}
+
+export async function createStaffGuestRequest(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const guestName = String(formData.get("guestName") ?? "").trim();
+  const detail = String(formData.get("detail") ?? "").trim();
+  const kindRaw = String(formData.get("kind") ?? "other").trim();
+  if (guestName.length < 2 || detail.length < 4) {
+    return { error: "Add the guest name and what they need." };
+  }
+  const kind = REQUEST_KINDS.has(kindRaw as GuestRequestKind)
+    ? (kindRaw as GuestRequestKind)
+    : "other";
+
+  createGuestRequest({
+    hostelId,
+    kind,
+    guestName,
+    detail,
+    roomLabel: String(formData.get("roomLabel") ?? "").trim() || undefined,
+  });
+
+  revalidateGuestAndStaff();
+  return { success: "Guest request added." };
+}
+
+export async function setStaffGuestRequestStatus(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const requestId = String(formData.get("requestId") ?? "").trim();
+  const statusRaw = String(formData.get("status") ?? "").trim();
+  if (!requestId || !REQUEST_STATUSES.has(statusRaw as GuestRequestStatus)) {
+    return { error: "Could not update that request." };
+  }
+
+  const updated = setGuestRequestStatus(
+    hostelId,
+    requestId,
+    statusRaw as GuestRequestStatus,
+  );
+  if (!updated) return { error: "Could not update that request." };
+
+  revalidateGuestAndStaff();
+  return { success: "Request updated." };
 }

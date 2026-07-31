@@ -7,6 +7,13 @@ export const STAFF_NAV = [
     match: (p: string) => p === "/staff",
   },
   {
+    href: "/staff/house",
+    label: "House",
+    id: "house" as const,
+    group: "desk" as const,
+    match: (p: string) => p.startsWith("/staff/house"),
+  },
+  {
     href: "/staff/invite",
     label: "Invite",
     id: "invite" as const,

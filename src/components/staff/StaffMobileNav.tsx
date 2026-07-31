@@ -27,6 +27,14 @@ function NavIcon({ id }: { id: StaffNavId }) {
           <rect x="13.5" y="13.5" width="7" height="7" rx="1.2" />
         </svg>
       );
+    case "house":
+      return (
+        <svg {...common}>
+          <path d="M4 11.5 12 4.5l8 7" />
+          <path d="M6.5 10.5V19h11v-8.5" />
+          <path d="M10 19v-5h4v5" />
+        </svg>
+      );
     case "invite":
       return (
         <svg {...common}>

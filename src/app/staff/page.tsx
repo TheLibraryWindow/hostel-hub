@@ -25,6 +25,7 @@ import {
   listHouseInfoCards,
   listStaffAnnouncements,
 } from "@/data/demo/staff-store";
+import { countOpenHouseOps } from "@/data/demo/house-ops-store";
 import { getPendingStaysLive } from "@/data/demo/stay-store";
 import {
   dealKindLabel,
@@ -61,6 +62,7 @@ export default async function StaffOverviewPage() {
   const leavingToday = activeStays.filter((s) =>
     isSameLocalDay(s.checkOut, now),
   );
+  const houseOps = countOpenHouseOps(hostel.id);
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostel.id);
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const bedCount = allBeds.filter((b) => roomIds.has(b.roomId)).length;
@@ -125,10 +127,13 @@ export default async function StaffOverviewPage() {
             as="h1"
             titleClassName="staff-page-title"
             title="Run the house"
-            info="Day-to-day ops: check-ins, PINs, handover notes and notices. Guest nights and deals sit lower — still visible, never in the way. Hostel configuration lives under Admin."
+            info="Day-to-day ops: check-ins, PINs, handover notes, house work and notices. Guest nights and deals sit lower — still visible, never in the way. Hostel configuration lives under Admin."
           />
           <nav className="staff-ops__btn-row staff-desk__jumps" aria-label="Quick links">
-            <Link href="/staff/invite" className="staff-ops__primary">
+            <Link href="/staff/house" className="staff-ops__primary">
+              House ops
+            </Link>
+            <Link href="/staff/invite" className="staff-ops__ghost">
               Invite
             </Link>
             <Link href="/staff/guests" className="staff-ops__ghost">
@@ -172,6 +177,17 @@ export default async function StaffOverviewPage() {
               {pinnedHandover > 0
                 ? `${pinnedHandover} pinned open`
                 : "Open notes for next shift"}
+            </p>
+          </div>
+          <div className="staff-desk__metric">
+            <p className="staff-kicker">House work</p>
+            <p className="staff-desk__metric-value">
+              {houseOps.openFaults + houseOps.dirtyOrCleaning}
+            </p>
+            <p className="type-caption">
+              {houseOps.openFaults} fault
+              {houseOps.openFaults === 1 ? "" : "s"} · {houseOps.dirtyOrCleaning}{" "}
+              turn{houseOps.dirtyOrCleaning === 1 ? "" : "s"}
             </p>
           </div>
         </section>
@@ -377,6 +393,75 @@ export default async function StaffOverviewPage() {
                 </Link>
               </div>
             </section>
+
+            <section
+              className="staff-panel staff-desk__house-glance"
+              aria-labelledby="desk-house-ops"
+            >
+              <div className="staff-panel__head">
+                <StaffHeadingWithInfo
+                  id="desk-house-ops"
+                  title="House ops"
+                  info="Faults, bed turns from today’s departures, lost & found, and guest requests — the sticky-note killers."
+                  after={
+                    houseOps.openFaults +
+                      houseOps.dirtyOrCleaning +
+                      houseOps.foundItems +
+                      houseOps.openRequests >
+                    0 ? (
+                      <StatusChip tone="warning">Needs desk</StatusChip>
+                    ) : (
+                      <StatusChip tone="success">Clear</StatusChip>
+                    )
+                  }
+                />
+              </div>
+              <ul className="staff-desk__list staff-desk__list--compact">
+                <li className="staff-desk__row staff-desk__row--compact">
+                  <p className="type-body-sm font-medium">Fault tickets</p>
+                  <StatusChip
+                    tone={houseOps.openFaults > 0 ? "warning" : "success"}
+                  >
+                    {houseOps.openFaults} open
+                  </StatusChip>
+                </li>
+                <li className="staff-desk__row staff-desk__row--compact">
+                  <p className="type-body-sm font-medium">Bed turns</p>
+                  <StatusChip
+                    tone={
+                      houseOps.dirtyOrCleaning > 0 ? "warning" : "success"
+                    }
+                  >
+                    {houseOps.dirtyOrCleaning} active
+                  </StatusChip>
+                </li>
+                <li className="staff-desk__row staff-desk__row--compact">
+                  <p className="type-body-sm font-medium">Lost &amp; found</p>
+                  <StatusChip
+                    tone={houseOps.foundItems > 0 ? "warning" : "neutral"}
+                  >
+                    {houseOps.foundItems} found
+                  </StatusChip>
+                </li>
+                <li className="staff-desk__row staff-desk__row--compact">
+                  <p className="type-body-sm font-medium">Guest requests</p>
+                  <StatusChip
+                    tone={houseOps.openRequests > 0 ? "warning" : "success"}
+                  >
+                    {houseOps.openRequests} open
+                  </StatusChip>
+                </li>
+              </ul>
+              <div className="staff-panel__footer">
+                <p className="staff-hint">
+                  {leavingToday.length} departure
+                  {leavingToday.length === 1 ? "" : "s"} feed bed turns today
+                </p>
+                <Link href="/staff/house" className="staff-ops__primary">
+                  Open House
+                </Link>
+              </div>
+            </section>
           </div>
         </section>
 
@@ -548,16 +633,16 @@ export default async function StaffOverviewPage() {
           <div>
             <p className="staff-kicker">Thirty-second path</p>
             <p className="mt-2 type-body-sm text-text-secondary">
-              Check River in → leave a handover note → post a notice → peek Guest
-              energy. Desk stays calm; the house still feels alive.
+              Check River in → open House ops → flip a bed turn → leave a
+              handover note. Desk stays calm; the house still feels alive.
             </p>
           </div>
           <div className="staff-ops__btn-row">
-            <Link href="/guest" className="staff-ops__primary">
-              Preview guest House
+            <Link href="/staff/house" className="staff-ops__primary">
+              Open House ops
             </Link>
-            <Link href="/staff/invite" className="staff-ops__ghost">
-              Show QR invite
+            <Link href="/guest" className="staff-ops__ghost">
+              Preview guest House
             </Link>
           </div>
         </aside>

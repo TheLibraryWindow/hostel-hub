@@ -135,6 +135,79 @@ export interface HandoverNote {
   resolvedAt?: string;
 }
 
+/** Fault / repair ticket — house ops desk queue. */
+export type FaultSeverity = "low" | "medium" | "high" | "urgent";
+export type FaultStatus = "open" | "in-progress" | "done";
+
+export interface FaultTicket {
+  id: string;
+  hostelId: string;
+  title: string;
+  detail: string;
+  /** Room / area label, e.g. "Floor 2 bathroom". */
+  location: string;
+  severity: FaultSeverity;
+  status: FaultStatus;
+  /** Desk label or "Guest · Maya". */
+  reportedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  stayId?: string;
+}
+
+/** Bed / room turn for housekeeping — dirty → cleaning → ready. */
+export type BedTurnStatus = "dirty" | "cleaning" | "ready";
+export type BedTurnReason = "departure" | "manual" | "checkout-prep";
+
+export interface BedTurn {
+  id: string;
+  hostelId: string;
+  roomId: string;
+  bedId: string;
+  status: BedTurnStatus;
+  reason: BedTurnReason;
+  guestName?: string;
+  stayId?: string;
+  note?: string;
+  updatedAt: string;
+}
+
+/** Lost & found log — sticky-note killer for the desk. */
+export type LostFoundStatus = "found" | "claimed" | "disposed";
+
+export interface LostFoundItem {
+  id: string;
+  hostelId: string;
+  description: string;
+  locationFound: string;
+  status: LostFoundStatus;
+  loggedBy: string;
+  createdAt: string;
+  claimedAt?: string;
+  claimedBy?: string;
+}
+
+/** Guest request queue — late checkout, room move, towels, etc. */
+export type GuestRequestKind =
+  | "late-checkout"
+  | "room-move"
+  | "extra-towels"
+  | "other";
+export type GuestRequestStatus = "open" | "approved" | "declined" | "done";
+
+export interface GuestRequest {
+  id: string;
+  hostelId: string;
+  kind: GuestRequestKind;
+  status: GuestRequestStatus;
+  guestName: string;
+  stayId?: string;
+  roomLabel?: string;
+  detail: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Curated icons staff pick for facility / rules cards on guest Info. */
 export type HouseInfoIconId =
   | "kitchen"

@@ -3376,6 +3376,110 @@ html.demo-view-phone .staff-nav--dock {
   .staff-desk--ops .staff-desk__handover {
     grid-column: 1 / -1;
   }
+
+  .staff-desk--ops .staff-desk__house-glance {
+    grid-column: 1 / -1;
+  }
+}
+
+.staff-desk--house {
+  gap: 1rem;
+}
+
+@media (min-width: 960px) {
+  .staff-desk--house {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.staff-house {
+  margin-top: 0.25rem;
+}
+
+.staff-house__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.staff-house__chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.staff-house__sev {
+  margin-left: auto;
+}
+
+.staff-house__select {
+  min-height: 2rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--staff-border);
+  background: var(--surface);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.guest-report {
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, var(--surface-accent));
+}
+
+.guest-report__head {
+  margin-bottom: 0.75rem;
+}
+
+.guest-report__form {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.guest-report__input {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0.65rem 0.8rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.guest-report__textarea {
+  resize: vertical;
+  min-height: 3.5rem;
+}
+
+.guest-report__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.guest-report__submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.guest-report__submit:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
 }
 
 .staff-desk--social {

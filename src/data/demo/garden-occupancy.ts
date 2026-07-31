@@ -373,6 +373,18 @@ export const gardenStays: Stay[] = GUEST_SEEDS.map((g, i) => {
   };
 });
 
+/** A few departures today so desk House turn work has a live roster link. */
+for (const stay of gardenStays) {
+  if (
+    stay.travellerId === "trv_jonas" ||
+    stay.travellerId === "trv_sofia" ||
+    stay.travellerId === "trv_mark"
+  ) {
+    stay.checkOut = isoDaysFromNow(0, 11);
+    stay.accessExpiresAt = isoDaysFromNow(1, 12);
+  }
+}
+
 if (gardenTravellers.length !== 28) {
   throw new Error(`Expected 28 demo guests, got ${gardenTravellers.length}`);
 }
