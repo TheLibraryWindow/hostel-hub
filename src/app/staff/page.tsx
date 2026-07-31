@@ -33,6 +33,10 @@ import {
   formatTime,
   isSameLocalDay,
 } from "@/lib/guest";
+import {
+  hasHouseFloorModules,
+  resolveHouseOpsModules,
+} from "@/lib/house-ops-modules";
 import { hasScoutedDeals, subscriptionTierLabel } from "@/lib/plans";
 import { getStaffHostelId } from "@/lib/staff-actions";
 import { redirect } from "next/navigation";
@@ -47,10 +51,15 @@ export default async function StaffOverviewPage() {
   const hostel = getStaffHostel(hostelId);
   if (!hostel) redirect("/staff/access");
 
+  const modules = resolveHouseOpsModules(hostel);
+  const showHouseNav = hasHouseFloorModules(modules);
+
   const activeStays = getActiveStaysForHostel(hostel.id);
   const pendingStays = getPendingStaysLive(hostel.id);
   const announcements = listStaffAnnouncements(hostel.id);
-  const handoverNotes = listHandoverNotes(hostel.id);
+  const handoverNotes = modules.shiftHandover
+    ? listHandoverNotes(hostel.id)
+    : [];
   const infoCards = listHouseInfoCards(hostel.id);
   const now = new Date();
 
@@ -62,7 +71,7 @@ export default async function StaffOverviewPage() {
   const leavingToday = activeStays.filter((s) =>
     isSameLocalDay(s.checkOut, now),
   );
-  const houseOps = countOpenHouseOps(hostel.id);
+  const houseOps = countOpenHouseOps(hostel.id, modules);
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostel.id);
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const bedCount = allBeds.filter((b) => roomIds.has(b.roomId)).length;
@@ -119,7 +128,7 @@ export default async function StaffOverviewPage() {
   });
 
   return (
-    <StaffPageShell hostelName={hostel.name}>
+    <StaffPageShell hostelName={hostel.name} showHouseNav={showHouseNav}>
       <main className="staff-ops__main">
         <header className="staff-ops__page-head staff-desk__home-head">
           <p className="staff-kicker">Staff desk</p>
@@ -130,9 +139,11 @@ export default async function StaffOverviewPage() {
             info="Day-to-day ops: check-ins, PINs, handover notes, house work and notices. Guest nights and deals sit lower — still visible, never in the way. Hostel configuration lives under Admin."
           />
           <nav className="staff-ops__btn-row staff-desk__jumps" aria-label="Quick links">
-            <Link href="/staff/house" className="staff-ops__primary">
-              House ops
-            </Link>
+            {showHouseNav ? (
+              <Link href="/staff/house" className="staff-ops__primary">
+                House ops
+              </Link>
+            ) : null}
             <Link href="/staff/invite" className="staff-ops__ghost">
               Invite
             </Link>
@@ -170,26 +181,44 @@ export default async function StaffOverviewPage() {
             <p className="staff-desk__metric-value">{liveNotices.length}</p>
             <p className="type-caption">On guest House now</p>
           </div>
-          <div className="staff-desk__metric">
-            <p className="staff-kicker">Handover</p>
-            <p className="staff-desk__metric-value">{openHandover.length}</p>
-            <p className="type-caption">
-              {pinnedHandover > 0
-                ? `${pinnedHandover} pinned open`
-                : "Open notes for next shift"}
-            </p>
-          </div>
-          <div className="staff-desk__metric">
-            <p className="staff-kicker">House work</p>
-            <p className="staff-desk__metric-value">
-              {houseOps.openFaults + houseOps.dirtyOrCleaning}
-            </p>
-            <p className="type-caption">
-              {houseOps.openFaults} fault
-              {houseOps.openFaults === 1 ? "" : "s"} · {houseOps.dirtyOrCleaning}{" "}
-              turn{houseOps.dirtyOrCleaning === 1 ? "" : "s"}
-            </p>
-          </div>
+          {modules.shiftHandover ? (
+            <div className="staff-desk__metric">
+              <p className="staff-kicker">Handover</p>
+              <p className="staff-desk__metric-value">{openHandover.length}</p>
+              <p className="type-caption">
+                {pinnedHandover > 0
+                  ? `${pinnedHandover} pinned open`
+                  : "Open notes for next shift"}
+              </p>
+            </div>
+          ) : null}
+          {showHouseNav ? (
+            <div className="staff-desk__metric">
+              <p className="staff-kicker">House work</p>
+              <p className="staff-desk__metric-value">
+                {houseOps.openFaults +
+                  houseOps.dirtyOrCleaning +
+                  (modules.guestRequestApproval
+                    ? houseOps.pendingApprovals
+                    : 0)}
+              </p>
+              <p className="type-caption">
+                {[
+                  modules.faultTickets
+                    ? `${houseOps.openFaults} fault${houseOps.openFaults === 1 ? "" : "s"}`
+                    : null,
+                  modules.bedTurns
+                    ? `${houseOps.dirtyOrCleaning} turn${houseOps.dirtyOrCleaning === 1 ? "" : "s"}`
+                    : null,
+                  modules.guestRequestApproval && houseOps.pendingApprovals > 0
+                    ? `${houseOps.pendingApprovals} pending`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Queues clear"}
+              </p>
+            </div>
+          ) : null}
         </section>
 
         {/* —— Ops: run the desk —— */}
@@ -259,28 +288,30 @@ export default async function StaffOverviewPage() {
               </div>
             </section>
 
-            <section
-              className="staff-panel staff-desk__handover"
-              aria-labelledby="desk-handover"
-            >
-              <div className="staff-panel__head">
-                <StaffHeadingWithInfo
-                  id="desk-handover"
-                  title="Shift handover"
-                  info="Running book for night→day continuity — pin what the next desk must see, resolve what’s done. Demo notes stay in memory."
-                  after={
-                    openHandover.length > 0 ? (
-                      <StatusChip tone="warning">
-                        {openHandover.length} open
-                      </StatusChip>
-                    ) : (
-                      <StatusChip tone="success">Clear</StatusChip>
-                    )
-                  }
-                />
-              </div>
-              <StaffHandoverPanel notes={handoverNotes} />
-            </section>
+            {modules.shiftHandover ? (
+              <section
+                className="staff-panel staff-desk__handover"
+                aria-labelledby="desk-handover"
+              >
+                <div className="staff-panel__head">
+                  <StaffHeadingWithInfo
+                    id="desk-handover"
+                    title="Shift handover"
+                    info="Running book for night→day continuity — pin what the next desk must see, resolve what’s done. Demo notes stay in memory."
+                    after={
+                      openHandover.length > 0 ? (
+                        <StatusChip tone="warning">
+                          {openHandover.length} open
+                        </StatusChip>
+                      ) : (
+                        <StatusChip tone="success">Clear</StatusChip>
+                      )
+                    }
+                  />
+                </div>
+                <StaffHandoverPanel notes={handoverNotes} />
+              </section>
+            ) : null}
 
             <section className="staff-panel" aria-labelledby="desk-invite">
               <div className="staff-panel__head">
@@ -394,74 +425,97 @@ export default async function StaffOverviewPage() {
               </div>
             </section>
 
-            <section
-              className="staff-panel staff-desk__house-glance"
-              aria-labelledby="desk-house-ops"
-            >
-              <div className="staff-panel__head">
-                <StaffHeadingWithInfo
-                  id="desk-house-ops"
-                  title="House ops"
-                  info="Faults, bed turns from today’s departures, lost & found, and guest requests — the sticky-note killers."
-                  after={
-                    houseOps.openFaults +
-                      houseOps.dirtyOrCleaning +
-                      houseOps.foundItems +
-                      houseOps.openRequests >
-                    0 ? (
-                      <StatusChip tone="warning">Needs desk</StatusChip>
-                    ) : (
-                      <StatusChip tone="success">Clear</StatusChip>
-                    )
-                  }
-                />
-              </div>
-              <ul className="staff-desk__list staff-desk__list--compact">
-                <li className="staff-desk__row staff-desk__row--compact">
-                  <p className="type-body-sm font-medium">Fault tickets</p>
-                  <StatusChip
-                    tone={houseOps.openFaults > 0 ? "warning" : "success"}
-                  >
-                    {houseOps.openFaults} open
-                  </StatusChip>
-                </li>
-                <li className="staff-desk__row staff-desk__row--compact">
-                  <p className="type-body-sm font-medium">Bed turns</p>
-                  <StatusChip
-                    tone={
-                      houseOps.dirtyOrCleaning > 0 ? "warning" : "success"
+            {showHouseNav ? (
+              <section
+                className="staff-panel staff-desk__house-glance"
+                aria-labelledby="desk-house-ops"
+              >
+                <div className="staff-panel__head">
+                  <StaffHeadingWithInfo
+                    id="desk-house-ops"
+                    title="House ops"
+                    info="Enabled floor queues for this hostel — sticky-note killers."
+                    after={
+                      houseOps.openFaults +
+                        houseOps.dirtyOrCleaning +
+                        houseOps.foundItems +
+                        houseOps.openRequests >
+                      0 ? (
+                        <StatusChip tone="warning">Needs desk</StatusChip>
+                      ) : (
+                        <StatusChip tone="success">Clear</StatusChip>
+                      )
                     }
-                  >
-                    {houseOps.dirtyOrCleaning} active
-                  </StatusChip>
-                </li>
-                <li className="staff-desk__row staff-desk__row--compact">
-                  <p className="type-body-sm font-medium">Lost &amp; found</p>
-                  <StatusChip
-                    tone={houseOps.foundItems > 0 ? "warning" : "neutral"}
-                  >
-                    {houseOps.foundItems} found
-                  </StatusChip>
-                </li>
-                <li className="staff-desk__row staff-desk__row--compact">
-                  <p className="type-body-sm font-medium">Guest requests</p>
-                  <StatusChip
-                    tone={houseOps.openRequests > 0 ? "warning" : "success"}
-                  >
-                    {houseOps.openRequests} open
-                  </StatusChip>
-                </li>
-              </ul>
-              <div className="staff-panel__footer">
-                <p className="staff-hint">
-                  {leavingToday.length} departure
-                  {leavingToday.length === 1 ? "" : "s"} feed bed turns today
-                </p>
-                <Link href="/staff/house" className="staff-ops__primary">
-                  Open House
-                </Link>
-              </div>
-            </section>
+                  />
+                </div>
+                <ul className="staff-desk__list staff-desk__list--compact">
+                  {modules.faultTickets ? (
+                    <li className="staff-desk__row staff-desk__row--compact">
+                      <p className="type-body-sm font-medium">Fault tickets</p>
+                      <StatusChip
+                        tone={houseOps.openFaults > 0 ? "warning" : "success"}
+                      >
+                        {houseOps.openFaults} open
+                      </StatusChip>
+                    </li>
+                  ) : null}
+                  {modules.bedTurns ? (
+                    <li className="staff-desk__row staff-desk__row--compact">
+                      <p className="type-body-sm font-medium">Bed turns</p>
+                      <StatusChip
+                        tone={
+                          houseOps.dirtyOrCleaning > 0 ? "warning" : "success"
+                        }
+                      >
+                        {houseOps.dirtyOrCleaning} active
+                      </StatusChip>
+                    </li>
+                  ) : null}
+                  {modules.lostFound ? (
+                    <li className="staff-desk__row staff-desk__row--compact">
+                      <p className="type-body-sm font-medium">Lost &amp; found</p>
+                      <StatusChip
+                        tone={houseOps.foundItems > 0 ? "warning" : "neutral"}
+                      >
+                        {houseOps.foundItems} found
+                      </StatusChip>
+                    </li>
+                  ) : null}
+                  {modules.guestRequests ? (
+                    <li className="staff-desk__row staff-desk__row--compact">
+                      <p className="type-body-sm font-medium">
+                        {modules.guestRequestApproval
+                          ? "Pending approvals"
+                          : "Guest requests"}
+                      </p>
+                      <StatusChip
+                        tone={
+                          (modules.guestRequestApproval
+                            ? houseOps.pendingApprovals
+                            : houseOps.openRequests) > 0
+                            ? "warning"
+                            : "success"
+                        }
+                      >
+                        {modules.guestRequestApproval
+                          ? `${houseOps.pendingApprovals} pending`
+                          : `${houseOps.openRequests} open`}
+                      </StatusChip>
+                    </li>
+                  ) : null}
+                </ul>
+                <div className="staff-panel__footer">
+                  <p className="staff-hint">
+                    {modules.bedTurns
+                      ? `${leavingToday.length} departure${leavingToday.length === 1 ? "" : "s"} feed bed turns today`
+                      : "Configure modules under Admin → House ops."}
+                  </p>
+                  <Link href="/staff/house" className="staff-ops__primary">
+                    Open House
+                  </Link>
+                </div>
+              </section>
+            ) : null}
           </div>
         </section>
 
@@ -633,14 +687,21 @@ export default async function StaffOverviewPage() {
           <div>
             <p className="staff-kicker">Thirty-second path</p>
             <p className="mt-2 type-body-sm text-text-secondary">
-              Check River in → open House ops → flip a bed turn → leave a
-              handover note. Desk stays calm; the house still feels alive.
+              {showHouseNav
+                ? "Check River in → open House ops → flip a bed turn → leave a handover note. Desk stays calm; the house still feels alive."
+                : "Check River in → hand a PIN → leave a notice. Turn on House modules under Admin when this hostel needs floor queues."}
             </p>
           </div>
           <div className="staff-ops__btn-row">
-            <Link href="/staff/house" className="staff-ops__primary">
-              Open House ops
-            </Link>
+            {showHouseNav ? (
+              <Link href="/staff/house" className="staff-ops__primary">
+                Open House ops
+              </Link>
+            ) : (
+              <Link href="/staff/admin/modules" className="staff-ops__primary">
+                House ops modules
+              </Link>
+            )}
             <Link href="/guest" className="staff-ops__ghost">
               Preview guest House
             </Link>

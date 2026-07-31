@@ -88,6 +88,16 @@ export const hostels: Hostel[] = [
     atmosphere: ["social", "creative", "digital-nomad"],
     /** Sales demo behaves as Pro so scouted deals appear on guest Out. */
     subscriptionTier: "pro",
+    /** Full House ops suite on for the Garden sales demo. */
+    houseOpsModules: {
+      shiftHandover: true,
+      faultTickets: true,
+      bedTurns: true,
+      lostFound: true,
+      guestRequests: true,
+      guestReportIssues: true,
+      guestRequestApproval: true,
+    },
   },
 ];
 
@@ -321,6 +331,7 @@ export const guestRequests: GuestRequest[] = [
     stayId: "stay_maya_garden",
     roomLabel: "Courtyard Dorm 4",
     detail: "Can she leave bags until 14:00? Flight at 17:40.",
+    source: "guest",
     createdAt: isoHoursFromNow(-2),
     updatedAt: isoHoursFromNow(-2),
   },
@@ -333,6 +344,9 @@ export const guestRequests: GuestRequest[] = [
     stayId: "stay_hana_garden",
     roomLabel: "Quiet Dorm 8",
     detail: "Two extra towels — left at reception for pickup.",
+    source: "guest",
+    decidedBy: "Desk",
+    decidedAt: isoHoursFromNow(-7),
     createdAt: isoHoursFromNow(-8),
     updatedAt: isoHoursFromNow(-7),
   },
@@ -345,6 +359,9 @@ export const guestRequests: GuestRequest[] = [
     stayId: "stay_diego_garden",
     roomLabel: "Twin 12 → Courtyard Dorm 6",
     detail: "Moved closer to friends after quiet-room request.",
+    source: "staff",
+    decidedBy: "Desk",
+    decidedAt: isoHoursFromNow(-40),
     createdAt: isoHoursFromNow(-48),
     updatedAt: isoHoursFromNow(-36),
   },

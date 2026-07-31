@@ -32,12 +32,18 @@ export function StaffPageShell({
   children,
   hostelName,
   showNav = true,
+  showHouseNav = true,
 }: {
   children: ReactNode;
   hostelName?: string;
   showNav?: boolean;
+  /** When false, House is omitted from desk nav (no floor modules enabled). */
+  showHouseNav?: boolean;
 }) {
   const pathname = usePathname();
+  const deskNav = showHouseNav
+    ? STAFF_DESK_NAV
+    : STAFF_DESK_NAV.filter((item) => item.id !== "house");
 
   return (
     <div className="demo-app-shell staff-ops min-h-full">
@@ -56,7 +62,7 @@ export function StaffPageShell({
             </div>
             <nav className="staff-ops__nav" aria-label="Staff sections">
               <div className="staff-ops__nav-group" aria-label="Staff desk">
-                {STAFF_DESK_NAV.map((item) => (
+                {deskNav.map((item) => (
                   <NavLink
                     key={item.href}
                     href={item.href}
@@ -95,7 +101,7 @@ export function StaffPageShell({
       <div className={`staff-ops__body${showNav ? " pb-staff-nav" : ""}`}>
         {children}
       </div>
-      {showNav ? <StaffMobileNav /> : null}
+      {showNav ? <StaffMobileNav showHouseNav={showHouseNav} /> : null}
     </div>
   );
 }

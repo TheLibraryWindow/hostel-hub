@@ -19,6 +19,7 @@ import type {
   GuestRequest,
   GuestRequestKind,
   GuestRequestStatus,
+  HouseOpsModules,
   LostFoundItem,
   LostFoundStatus,
 } from "@/lib/types";
@@ -345,6 +346,9 @@ export function createGuestRequest(input: {
   detail: string;
   stayId?: string;
   roomLabel?: string;
+  source?: "guest" | "staff";
+  /** When true (guest approval flow), starts as open/pending. */
+  requireApproval?: boolean;
 }): GuestRequest {
   const now = new Date().toISOString();
   const request: GuestRequest = {
@@ -356,6 +360,7 @@ export function createGuestRequest(input: {
     detail: input.detail.trim(),
     stayId: input.stayId,
     roomLabel: input.roomLabel?.trim() || undefined,
+    source: input.source ?? "staff",
     createdAt: now,
     updatedAt: now,
   };
@@ -367,15 +372,23 @@ export function setGuestRequestStatus(
   hostelId: string,
   requestId: string,
   status: GuestRequestStatus,
+  decidedBy = "Desk",
 ): GuestRequest | null {
   const idx = requestList.findIndex(
     (r) => r.id === requestId && r.hostelId === hostelId,
   );
   if (idx < 0) return null;
+  const now = new Date().toISOString();
+  const prev = requestList[idx];
+  const decision =
+    status === "approved" || status === "declined"
+      ? { decidedBy, decidedAt: now }
+      : {};
   const next: GuestRequest = {
-    ...requestList[idx],
+    ...prev,
     status,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
+    ...decision,
   };
   requestList = [
     ...requestList.slice(0, idx),
@@ -385,29 +398,55 @@ export function setGuestRequestStatus(
   return next;
 }
 
-export function countOpenHouseOps(hostelId: string): {
+export function countOpenHouseOps(
+  hostelId: string,
+  modules?: HouseOpsModules,
+): {
   openFaults: number;
   dirtyOrCleaning: number;
   foundItems: number;
   openRequests: number;
+  pendingApprovals: number;
 } {
   syncDepartureTurns(hostelId);
+  const openFaults =
+    !modules || modules.faultTickets
+      ? faultList.filter((t) => t.hostelId === hostelId && t.status !== "done")
+          .length
+      : 0;
+  const dirtyOrCleaning =
+    !modules || modules.bedTurns
+      ? turnList.filter(
+          (t) =>
+            t.hostelId === hostelId &&
+            (t.status === "dirty" || t.status === "cleaning"),
+        ).length
+      : 0;
+  const foundItems =
+    !modules || modules.lostFound
+      ? lostFoundList.filter(
+          (i) => i.hostelId === hostelId && i.status === "found",
+        ).length
+      : 0;
+  const openRequests =
+    !modules || modules.guestRequests
+      ? requestList.filter(
+          (r) =>
+            r.hostelId === hostelId &&
+            (r.status === "open" || r.status === "approved"),
+        ).length
+      : 0;
+  const pendingApprovals =
+    !modules || (modules.guestRequests && modules.guestRequestApproval)
+      ? requestList.filter(
+          (r) => r.hostelId === hostelId && r.status === "open",
+        ).length
+      : 0;
   return {
-    openFaults: faultList.filter(
-      (t) => t.hostelId === hostelId && t.status !== "done",
-    ).length,
-    dirtyOrCleaning: turnList.filter(
-      (t) =>
-        t.hostelId === hostelId &&
-        (t.status === "dirty" || t.status === "cleaning"),
-    ).length,
-    foundItems: lostFoundList.filter(
-      (i) => i.hostelId === hostelId && i.status === "found",
-    ).length,
-    openRequests: requestList.filter(
-      (r) =>
-        r.hostelId === hostelId &&
-        (r.status === "open" || r.status === "approved"),
-    ).length,
+    openFaults,
+    dirtyOrCleaning,
+    foundItems,
+    openRequests,
+    pendingApprovals,
   };
 }

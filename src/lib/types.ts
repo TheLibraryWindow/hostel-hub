@@ -23,6 +23,25 @@ export type EntryMethod = "door-code" | "swipe-key" | "physical-key" | "receptio
 /** Demo billing tier — gates scouted nights / venue deals (Pro). */
 export type SubscriptionTier = "starter" | "growth" | "pro";
 
+/**
+ * Hostel-level House ops modules — Admin toggles which desk/guest panels are live.
+ * Nested options (guest reporting, request approval) only apply when their parent module is on.
+ */
+export interface HouseOpsModules {
+  shiftHandover: boolean;
+  faultTickets: boolean;
+  bedTurns: boolean;
+  lostFound: boolean;
+  guestRequests: boolean;
+  /** Guest House “Something broken?” — only when faultTickets is on. */
+  guestReportIssues: boolean;
+  /**
+   * Guest can submit requests from House; desk must Approve / Decline.
+   * Only when guestRequests is on.
+   */
+  guestRequestApproval: boolean;
+}
+
 export interface Hostel {
   id: string;
   code: string;
@@ -58,6 +77,8 @@ export interface Hostel {
   atmosphere: AtmosphereTag[];
   /** Demo plan; Pro unlocks scouted nights & negotiated venue deals on Out. */
   subscriptionTier?: SubscriptionTier;
+  /** Which House ops panels are enabled for this hostel. */
+  houseOpsModules?: HouseOpsModules;
 }
 
 export interface Room {
@@ -193,6 +214,7 @@ export type GuestRequestKind =
   | "room-move"
   | "extra-towels"
   | "other";
+/** `open` = pending / informal queue item awaiting desk action. */
 export type GuestRequestStatus = "open" | "approved" | "declined" | "done";
 
 export interface GuestRequest {
@@ -204,6 +226,11 @@ export interface GuestRequest {
   stayId?: string;
   roomLabel?: string;
   detail: string;
+  /** Who filed it — guest House form vs desk. */
+  source?: "guest" | "staff";
+  /** Desk actor who approved/declined (demo: “Desk”). */
+  decidedBy?: string;
+  decidedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

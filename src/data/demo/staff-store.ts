@@ -4,6 +4,10 @@ import {
   hostels as seedHostels,
   houseInfoCards as seedHouseInfoCards,
 } from "@/data/demo/seed";
+import {
+  LEAN_HOUSE_OPS_MODULES,
+  normalizeHouseOpsModules,
+} from "@/lib/house-ops-modules";
 import type {
   Announcement,
   AnnouncementPriority,
@@ -11,6 +15,7 @@ import type {
   Hostel,
   HouseInfoCard,
   HouseInfoIconId,
+  HouseOpsModules,
 } from "@/lib/types";
 
 /** Mutable demo copies so reception can edit house content without a database. */
@@ -60,6 +65,7 @@ export type HostelProfilePatch = Partial<
     | "receptionPhone"
     | "emergencyContact"
     | "evacuationGuidance"
+    | "houseOpsModules"
   >
 >;
 
@@ -110,8 +116,20 @@ export function updateHostelProfile(
   const current = hostelById.get(hostelId);
   if (!current) return null;
   const next = { ...current, ...patch };
+  if (patch.houseOpsModules) {
+    next.houseOpsModules = normalizeHouseOpsModules(patch.houseOpsModules);
+  }
   hostelById.set(hostelId, next);
   return next;
+}
+
+export function updateHouseOpsModules(
+  hostelId: string,
+  modules: HouseOpsModules,
+): Hostel | null {
+  return updateHostelProfile(hostelId, {
+    houseOpsModules: normalizeHouseOpsModules(modules),
+  });
 }
 
 /** Blank template so staff can preview onboarding a new hostel in the demo. */
@@ -143,6 +161,7 @@ export function applyBlankHostelTemplate(hostelId: string): Hostel | null {
     receptionPhone: "",
     emergencyContact: "",
     evacuationGuidance: "",
+    houseOpsModules: { ...LEAN_HOUSE_OPS_MODULES },
   };
   hostelById.set(hostelId, next);
   return next;

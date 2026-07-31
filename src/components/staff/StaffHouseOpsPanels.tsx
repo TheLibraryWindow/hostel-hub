@@ -655,50 +655,93 @@ const KIND_LABEL: Record<GuestRequestKind, string> = {
   other: "Other",
 };
 
-function RequestActions({ request }: { request: GuestRequest }) {
+function RequestActions({
+  request,
+  requireApproval,
+}: {
+  request: GuestRequest;
+  requireApproval: boolean;
+}) {
   const [state, action, pending] = useActionState(
     setStaffGuestRequestStatus,
     initial,
   );
+  const isPending = request.status === "open";
 
   return (
     <div className="staff-house__item-actions">
       <form action={action} className="staff-house__chip-row">
         <input type="hidden" name="requestId" value={request.id} />
-        {request.status !== "open" ? (
-          <button
-            type="submit"
-            name="status"
-            value="open"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Open
-          </button>
-        ) : null}
-        {request.status !== "approved" ? (
-          <button
-            type="submit"
-            name="status"
-            value="approved"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Approve
-          </button>
-        ) : null}
-        {request.status !== "declined" ? (
-          <button
-            type="submit"
-            name="status"
-            value="declined"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Decline
-          </button>
-        ) : null}
-        {request.status !== "done" ? (
+        {requireApproval && isPending ? (
+          <>
+            <button
+              type="submit"
+              name="status"
+              value="approved"
+              disabled={pending}
+              className="staff-ops__primary staff-handover__btn"
+            >
+              Approve
+            </button>
+            <button
+              type="submit"
+              name="status"
+              value="declined"
+              disabled={pending}
+              className="staff-ops__ghost staff-handover__btn"
+            >
+              Decline
+            </button>
+          </>
+        ) : (
+          <>
+            {request.status !== "open" ? (
+              <button
+                type="submit"
+                name="status"
+                value="open"
+                disabled={pending}
+                className="staff-ops__ghost staff-handover__btn"
+              >
+                {requireApproval ? "Pending" : "Open"}
+              </button>
+            ) : null}
+            {request.status !== "approved" ? (
+              <button
+                type="submit"
+                name="status"
+                value="approved"
+                disabled={pending}
+                className="staff-ops__ghost staff-handover__btn"
+              >
+                Approve
+              </button>
+            ) : null}
+            {request.status !== "declined" ? (
+              <button
+                type="submit"
+                name="status"
+                value="declined"
+                disabled={pending}
+                className="staff-ops__ghost staff-handover__btn"
+              >
+                Decline
+              </button>
+            ) : null}
+            {request.status !== "done" ? (
+              <button
+                type="submit"
+                name="status"
+                value="done"
+                disabled={pending}
+                className="staff-ops__ghost staff-handover__btn"
+              >
+                Done
+              </button>
+            ) : null}
+          </>
+        )}
+        {requireApproval && request.status === "approved" ? (
           <button
             type="submit"
             name="status"
@@ -721,8 +764,10 @@ function RequestActions({ request }: { request: GuestRequest }) {
 
 export function StaffGuestRequestPanel({
   requests,
+  requireApproval = false,
 }: {
   requests: GuestRequest[];
+  requireApproval?: boolean;
 }) {
   const [state, action, pending] = useActionState(
     createStaffGuestRequest,
@@ -798,12 +843,20 @@ export function StaffGuestRequestPanel({
           disabled={pending}
           className="staff-ops__primary staff-ops__primary--block"
         >
-          {pending ? "Saving…" : "Add guest request"}
+          {pending
+            ? "Saving…"
+            : requireApproval
+              ? "Log pending request"
+              : "Add guest request"}
         </button>
       </form>
 
       {open.length === 0 ? (
-        <p className="staff-hint mt-4">No open guest requests.</p>
+        <p className="staff-hint mt-4">
+          {requireApproval
+            ? "No pending or approved requests."
+            : "No open guest requests."}
+        </p>
       ) : (
         <ul className="staff-handover__list" aria-label="Guest requests">
           {open.map((request) => (
@@ -811,13 +864,26 @@ export function StaffGuestRequestPanel({
               <div className="staff-handover__item-head">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusChip
-                    tone={request.status === "approved" ? "success" : "warning"}
+                    tone={
+                      request.status === "approved"
+                        ? "success"
+                        : requireApproval
+                          ? "warning"
+                          : "warning"
+                    }
                   >
-                    {request.status === "approved" ? "Approved" : "Open"}
+                    {request.status === "approved"
+                      ? "Approved"
+                      : requireApproval
+                        ? "Pending"
+                        : "Open"}
                   </StatusChip>
                   <StatusChip tone="neutral">
                     {KIND_LABEL[request.kind]}
                   </StatusChip>
+                  {request.source === "guest" ? (
+                    <StatusChip tone="neutral">Guest</StatusChip>
+                  ) : null}
                   <span className="type-caption text-text-muted">
                     {formatRelativeTime(request.updatedAt)}
                   </span>
@@ -828,7 +894,15 @@ export function StaffGuestRequestPanel({
                 {request.roomLabel ? ` · ${request.roomLabel}` : ""}
               </p>
               <p className="staff-handover__body mt-1">{request.detail}</p>
-              <RequestActions request={request} />
+              {request.decidedBy && request.status !== "open" ? (
+                <p className="type-caption text-text-muted mt-1">
+                  {request.status} by {request.decidedBy}
+                </p>
+              ) : null}
+              <RequestActions
+                request={request}
+                requireApproval={requireApproval}
+              />
             </li>
           ))}
         </ul>
@@ -848,8 +922,12 @@ export function StaffGuestRequestPanel({
                 <p className="type-caption text-text-muted">
                   {request.guestName} · {KIND_LABEL[request.kind]} ·{" "}
                   {request.status}
+                  {request.decidedBy ? ` · ${request.decidedBy}` : ""}
                 </p>
-                <RequestActions request={request} />
+                <RequestActions
+                  request={request}
+                  requireApproval={requireApproval}
+                />
               </li>
             ))}
           </ul>

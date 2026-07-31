@@ -66,6 +66,13 @@ export const STAFF_ADMIN_SECTIONS = [
     match: (p: string) => p.startsWith("/staff/admin/essentials"),
   },
   {
+    href: "/staff/admin/modules",
+    label: "House ops",
+    id: "modules" as const,
+    blurb: "Which desk & guest queues are on",
+    match: (p: string) => p.startsWith("/staff/admin/modules"),
+  },
+  {
     href: "/staff/admin/guide",
     label: "Guide",
     id: "guide" as const,

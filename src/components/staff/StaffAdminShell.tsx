@@ -15,8 +15,8 @@ export function StaffAdminShell({ children }: { children: ReactNode }) {
         <p className="staff-kicker">Admin</p>
         <h1 className="staff-page-title">Hostel settings</h1>
         <p className="staff-lead">
-          Configure profile, appearance, essentials and guide cards. Day-to-day
-          check-ins, invites and notices stay on the Staff desk.
+          Configure profile, appearance, essentials, House ops modules and guide
+          cards. Day-to-day check-ins, invites and notices stay on the Staff desk.
         </p>
       </header>
 

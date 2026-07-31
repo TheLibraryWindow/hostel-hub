@@ -3975,6 +3975,19 @@ html.demo-view-phone .staff-nav--dock {
   gap: 1rem;
 }
 
+.staff-field--nested {
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--staff-border, #e2e8f0);
+}
+
+.staff-field--disabled {
+  opacity: 0.55;
+}
+
+.staff-modules__nested {
+  margin-top: 0.25rem;
+}
+
 .staff-swatches {
   display: flex;
   flex-wrap: wrap;

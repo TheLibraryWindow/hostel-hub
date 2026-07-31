@@ -21,7 +21,7 @@ export default async function StaffAccessPage() {
         <p className="staff-lead">
           Staff desk for day-to-day ops — arrivals, stay PINs and house notices.
           Once inside, Admin holds hostel settings: profile, appearance,
-          essentials and guide cards.
+          essentials, House ops modules and guide cards.
         </p>
         <StaffAccessForm />
         <p className="mt-8 type-caption">

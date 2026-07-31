@@ -3,6 +3,7 @@ import { HouseRewardRail } from "@/components/guest/HouseRewards";
 import { AnnouncementBanner } from "@/components/guest/AnnouncementBanner";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
 import { GuestReportIssueForm } from "@/components/guest/GuestReportIssueForm";
+import { GuestRequestForm } from "@/components/guest/GuestRequestForm";
 import { HouseAsideHeader } from "@/components/guest/HouseAsideHeader";
 import { HouseCheckInCard } from "@/components/guest/HouseCheckInCard";
 import { NextOutCard, NextOutFallback } from "@/components/guest/NextOutCard";
@@ -11,6 +12,11 @@ import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
 import { isStayUnlocked } from "@/data/demo/stay-store";
 import { buildGuestHome, formatStayDate, nightsRemaining } from "@/lib/guest";
+import {
+  isGuestReportingEnabled,
+  isGuestRequestSubmitEnabled,
+  resolveHouseOpsModules,
+} from "@/lib/house-ops-modules";
 import { getGuestStayId } from "@/lib/guest-actions";
 import { redirect } from "next/navigation";
 
@@ -27,6 +33,9 @@ export default async function GuestHousePage() {
 
   const hostel = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
   const { stay, traveller } = bundle;
+  const modules = resolveHouseOpsModules(hostel);
+  const showGuestReport = isGuestReportingEnabled(modules);
+  const showGuestRequest = isGuestRequestSubmitEnabled(modules);
 
   if (!isStayUnlocked(stay)) {
     return (
@@ -90,13 +99,28 @@ export default async function GuestHousePage() {
 
         <HouseRewardRail stayId={stay.id} hostelId={hostel.id} />
 
-        <div className="mt-5">
-          <GuestReportIssueForm
-            roomLabel={
-              stay.hideRoomFromGuest ? undefined : `${room.name} · ${bed.label}`
-            }
-          />
-        </div>
+        {showGuestReport || showGuestRequest ? (
+          <div className="mt-5 space-y-4">
+            {showGuestReport ? (
+              <GuestReportIssueForm
+                roomLabel={
+                  stay.hideRoomFromGuest
+                    ? undefined
+                    : `${room.name} · ${bed.label}`
+                }
+              />
+            ) : null}
+            {showGuestRequest ? (
+              <GuestRequestForm
+                roomLabel={
+                  stay.hideRoomFromGuest
+                    ? undefined
+                    : `${room.name} · ${bed.label}`
+                }
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </GuestPageShell>
   );

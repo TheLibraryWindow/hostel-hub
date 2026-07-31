@@ -13,6 +13,8 @@ import {
   setHandoverNoteResolved,
   updateHostelProfile,
   updateHouseInfoCard,
+  updateHouseOpsModules,
+  getStaffHostel,
 } from "@/data/demo/staff-store";
 import {
   createBedTurn,
@@ -28,6 +30,7 @@ import {
 import { checkInStay, resetStayToUpcoming } from "@/data/demo/stay-store";
 import { verifyStaffAccess } from "@/data/demo/seed";
 import { guestInfoHref, STAFF_SESSION_COOKIE } from "@/lib/guest";
+import { resolveHouseOpsModules } from "@/lib/house-ops-modules";
 import type {
   BedTurnStatus,
   FaultSeverity,
@@ -35,6 +38,7 @@ import type {
   GuestRequestKind,
   GuestRequestStatus,
   HouseInfoIconId,
+  HouseOpsModules,
   LostFoundStatus,
 } from "@/lib/types";
 import { revalidatePath } from "next/cache";
@@ -99,6 +103,7 @@ function revalidateGuestAndStaff() {
   revalidatePath("/staff/admin/profile");
   revalidatePath("/staff/admin/appearance");
   revalidatePath("/staff/admin/essentials");
+  revalidatePath("/staff/admin/modules");
   revalidatePath("/staff/admin/guide");
   revalidatePath("/staff/invite");
   revalidatePath("/staff/guests");
@@ -150,6 +155,43 @@ export async function saveHouseContent(
 
   revalidateGuestAndStaff();
   return { success: "Stay essentials updated for the demo." };
+}
+
+function formBoolFlag(formData: FormData, key: string): boolean {
+  return String(formData.get(key) ?? "") === "1";
+}
+
+export async function saveHouseOpsModules(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const patch: HouseOpsModules = {
+    shiftHandover: formBoolFlag(formData, "shiftHandover"),
+    faultTickets: formBoolFlag(formData, "faultTickets"),
+    bedTurns: formBoolFlag(formData, "bedTurns"),
+    lostFound: formBoolFlag(formData, "lostFound"),
+    guestRequests: formBoolFlag(formData, "guestRequests"),
+    guestReportIssues: formBoolFlag(formData, "guestReportIssues"),
+    guestRequestApproval: formBoolFlag(formData, "guestRequestApproval"),
+  };
+
+  updateHouseOpsModules(hostelId, patch);
+  revalidateGuestAndStaff();
+  return { success: "House ops modules saved." };
+}
+
+function requireModule(
+  hostelId: string,
+  key: keyof HouseOpsModules,
+  message: string,
+): StaffFormState | null {
+  const hostel = getStaffHostel(hostelId);
+  const modules = resolveHouseOpsModules(hostel);
+  if (!modules[key]) return { error: message };
+  return null;
 }
 
 export async function saveHostelProfile(
@@ -434,6 +476,13 @@ export async function createStaffHandoverNote(
   const hostelId = await getStaffHostelId();
   if (!hostelId) return { error: "Staff session expired." };
 
+  const blocked = requireModule(
+    hostelId,
+    "shiftHandover",
+    "Shift handover is off for this hostel — enable it under Admin → House ops.",
+  );
+  if (blocked) return blocked;
+
   const body = String(formData.get("body") ?? "").trim();
   if (body.length < 4) {
     return { error: "Write a short note the next shift will understand." };
@@ -523,6 +572,13 @@ export async function createStaffFaultTicket(
 ): Promise<StaffFormState> {
   const hostelId = await getStaffHostelId();
   if (!hostelId) return { error: "Staff session expired." };
+
+  const blocked = requireModule(
+    hostelId,
+    "faultTickets",
+    "Fault tickets are off — enable them under Admin → House ops.",
+  );
+  if (blocked) return blocked;
 
   const title = String(formData.get("title") ?? "").trim();
   const detail = String(formData.get("detail") ?? "").trim();
@@ -641,6 +697,13 @@ export async function createStaffBedTurn(
   const hostelId = await getStaffHostelId();
   if (!hostelId) return { error: "Staff session expired." };
 
+  const blocked = requireModule(
+    hostelId,
+    "bedTurns",
+    "Bed turns are off — enable them under Admin → House ops.",
+  );
+  if (blocked) return blocked;
+
   const roomId = String(formData.get("roomId") ?? "").trim();
   const bedId = String(formData.get("bedId") ?? "").trim();
   if (!roomId || !bedId) {
@@ -667,6 +730,13 @@ export async function createStaffLostFound(
 ): Promise<StaffFormState> {
   const hostelId = await getStaffHostelId();
   if (!hostelId) return { error: "Staff session expired." };
+
+  const blocked = requireModule(
+    hostelId,
+    "lostFound",
+    "Lost & found is off — enable it under Admin → House ops.",
+  );
+  if (blocked) return blocked;
 
   const description = String(formData.get("description") ?? "").trim();
   const locationFound = String(formData.get("locationFound") ?? "").trim();
@@ -724,6 +794,13 @@ export async function createStaffGuestRequest(
   const hostelId = await getStaffHostelId();
   if (!hostelId) return { error: "Staff session expired." };
 
+  const blocked = requireModule(
+    hostelId,
+    "guestRequests",
+    "Guest requests are off — enable them under Admin → House ops.",
+  );
+  if (blocked) return blocked;
+
   const guestName = String(formData.get("guestName") ?? "").trim();
   const detail = String(formData.get("detail") ?? "").trim();
   const kindRaw = String(formData.get("kind") ?? "other").trim();
@@ -734,16 +811,23 @@ export async function createStaffGuestRequest(
     ? (kindRaw as GuestRequestKind)
     : "other";
 
+  const modules = resolveHouseOpsModules(getStaffHostel(hostelId));
   createGuestRequest({
     hostelId,
     kind,
     guestName,
     detail,
     roomLabel: String(formData.get("roomLabel") ?? "").trim() || undefined,
+    source: "staff",
+    requireApproval: modules.guestRequestApproval,
   });
 
   revalidateGuestAndStaff();
-  return { success: "Guest request added." };
+  return {
+    success: modules.guestRequestApproval
+      ? "Request logged — pending desk decision."
+      : "Guest request added.",
+  };
 }
 
 export async function setStaffGuestRequestStatus(
@@ -752,6 +836,13 @@ export async function setStaffGuestRequestStatus(
 ): Promise<StaffFormState> {
   const hostelId = await getStaffHostelId();
   if (!hostelId) return { error: "Staff session expired." };
+
+  const blocked = requireModule(
+    hostelId,
+    "guestRequests",
+    "Guest requests are off — enable them under Admin → House ops.",
+  );
+  if (blocked) return blocked;
 
   const requestId = String(formData.get("requestId") ?? "").trim();
   const statusRaw = String(formData.get("status") ?? "").trim();
@@ -763,9 +854,19 @@ export async function setStaffGuestRequestStatus(
     hostelId,
     requestId,
     statusRaw as GuestRequestStatus,
+    "Desk",
   );
   if (!updated) return { error: "Could not update that request." };
 
   revalidateGuestAndStaff();
-  return { success: "Request updated." };
+  return {
+    success:
+      statusRaw === "approved"
+        ? "Approved."
+        : statusRaw === "declined"
+          ? "Declined."
+          : statusRaw === "done"
+            ? "Marked done."
+            : "Back to pending.",
+  };
 }

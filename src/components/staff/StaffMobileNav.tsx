@@ -62,8 +62,15 @@ function NavIcon({ id }: { id: StaffNavId }) {
 }
 
 /** Bottom dock on phone / phone-preview; desktop keeps the top nav in StaffPageShell. */
-export function StaffMobileNav() {
+export function StaffMobileNav({
+  showHouseNav = true,
+}: {
+  showHouseNav?: boolean;
+}) {
   const pathname = usePathname();
+  const items = showHouseNav
+    ? STAFF_NAV
+    : STAFF_NAV.filter((item) => item.id !== "house");
 
   return (
     <nav
@@ -72,7 +79,7 @@ export function StaffMobileNav() {
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <ul className="staff-nav__list">
-        {STAFF_NAV.map((item) => {
+        {items.map((item) => {
           const active = item.match(pathname);
           return (
             <li
