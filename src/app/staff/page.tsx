@@ -4,6 +4,7 @@ import {
   StaffCheckInButton,
   StaffQuickAnnounceForm,
 } from "@/components/staff/StaffDeskActions";
+import { StaffHandoverPanel } from "@/components/staff/StaffHandoverPanel";
 import { StaffHeadingWithInfo } from "@/components/staff/StaffInfoTip";
 import { StaffPageShell } from "@/components/staff/StaffPageShell";
 import { StatusChip } from "@/components/ui/StatusChip";
@@ -20,6 +21,7 @@ import {
 } from "@/data/demo/seed";
 import {
   getStaffHostel,
+  listHandoverNotes,
   listHouseInfoCards,
   listStaffAnnouncements,
 } from "@/data/demo/staff-store";
@@ -47,12 +49,15 @@ export default async function StaffOverviewPage() {
   const activeStays = getActiveStaysForHostel(hostel.id);
   const pendingStays = getPendingStaysLive(hostel.id);
   const announcements = listStaffAnnouncements(hostel.id);
+  const handoverNotes = listHandoverNotes(hostel.id);
   const infoCards = listHouseInfoCards(hostel.id);
   const now = new Date();
 
   const liveNotices = announcements.filter(
     (a) => new Date(a.startsAt) <= now && new Date(a.endsAt) >= now,
   );
+  const openHandover = handoverNotes.filter((n) => !n.resolved);
+  const pinnedHandover = openHandover.filter((n) => n.pinned).length;
   const leavingToday = activeStays.filter((s) =>
     isSameLocalDay(s.checkOut, now),
   );
@@ -120,7 +125,7 @@ export default async function StaffOverviewPage() {
             as="h1"
             titleClassName="staff-page-title"
             title="Run the house"
-            info="Day-to-day ops: check-ins, PINs and notices. Guest nights and deals sit lower — still visible, never in the way. Hostel configuration lives under Admin."
+            info="Day-to-day ops: check-ins, PINs, handover notes and notices. Guest nights and deals sit lower — still visible, never in the way. Hostel configuration lives under Admin."
           />
           <nav className="staff-ops__btn-row staff-desk__jumps" aria-label="Quick links">
             <Link href="/staff/invite" className="staff-ops__primary">
@@ -160,6 +165,15 @@ export default async function StaffOverviewPage() {
             <p className="staff-desk__metric-value">{liveNotices.length}</p>
             <p className="type-caption">On guest House now</p>
           </div>
+          <div className="staff-desk__metric">
+            <p className="staff-kicker">Handover</p>
+            <p className="staff-desk__metric-value">{openHandover.length}</p>
+            <p className="type-caption">
+              {pinnedHandover > 0
+                ? `${pinnedHandover} pinned open`
+                : "Open notes for next shift"}
+            </p>
+          </div>
         </section>
 
         {/* —— Ops: run the desk —— */}
@@ -170,7 +184,7 @@ export default async function StaffOverviewPage() {
               as="h2"
               titleClassName="staff-desk__zone-title"
               title="On the desk"
-              info="Essentials for a smooth shift — unlock arrivals, hand out access, post house notices, glance who’s already in."
+              info="Essentials for a smooth shift — unlock arrivals, hand out access, leave handover notes, post house notices, glance who’s already in."
             />
           </div>
 
@@ -227,6 +241,29 @@ export default async function StaffOverviewPage() {
                   Full roster
                 </Link>
               </div>
+            </section>
+
+            <section
+              className="staff-panel staff-desk__handover"
+              aria-labelledby="desk-handover"
+            >
+              <div className="staff-panel__head">
+                <StaffHeadingWithInfo
+                  id="desk-handover"
+                  title="Shift handover"
+                  info="Running book for night→day continuity — pin what the next desk must see, resolve what’s done. Demo notes stay in memory."
+                  after={
+                    openHandover.length > 0 ? (
+                      <StatusChip tone="warning">
+                        {openHandover.length} open
+                      </StatusChip>
+                    ) : (
+                      <StatusChip tone="success">Clear</StatusChip>
+                    )
+                  }
+                />
+              </div>
+              <StaffHandoverPanel notes={handoverNotes} />
             </section>
 
             <section className="staff-panel" aria-labelledby="desk-invite">
@@ -511,8 +548,8 @@ export default async function StaffOverviewPage() {
           <div>
             <p className="staff-kicker">Thirty-second path</p>
             <p className="mt-2 type-body-sm text-text-secondary">
-              Check River in → post a notice → peek Guest energy. Desk stays
-              calm; the house still feels alive.
+              Check River in → leave a handover note → post a notice → peek Guest
+              energy. Desk stays calm; the house still feels alive.
             </p>
           </div>
           <div className="staff-ops__btn-row">

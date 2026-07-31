@@ -20,7 +20,7 @@ export default async function StaffAdminEssentialsPage() {
       <StaffHeadingWithInfo
         id="admin-essentials"
         title="Stay essentials"
-        info="Wi‑Fi, door codes, hours and facility notes feed the guest House check-in card. Demo edits stay in memory until the server restarts."
+        info="Wi‑Fi, door codes, emergency/exit, hours and facility notes feed the guest House check-in card. Demo edits stay in memory until the server restarts."
       />
       <div className="mt-5">
         <HouseContentForm hostel={hostel} />

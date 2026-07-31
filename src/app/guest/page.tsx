@@ -72,6 +72,8 @@ export default async function GuestHousePage() {
             entryNotes={hostel.entryNotes}
             receptionPhone={hostel.receptionPhone}
             receptionHours={hostel.receptionHours}
+            emergencyContact={hostel.emergencyContact}
+            evacuationGuidance={hostel.evacuationGuidance}
           />
         </div>
 

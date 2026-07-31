@@ -122,6 +122,19 @@ export interface Announcement {
   actionHref?: string;
 }
 
+/** Desk shift handover note — night→day continuity for reception. */
+export interface HandoverNote {
+  id: string;
+  hostelId: string;
+  body: string;
+  /** Short desk label, e.g. "Night desk" or "Maya". */
+  authorLabel: string;
+  createdAt: string;
+  pinned: boolean;
+  resolved: boolean;
+  resolvedAt?: string;
+}
+
 /** Curated icons staff pick for facility / rules cards on guest Info. */
 export type HouseInfoIconId =
   | "kitchen"

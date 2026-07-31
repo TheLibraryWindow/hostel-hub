@@ -1,11 +1,13 @@
 import {
   announcements as seedAnnouncements,
+  handoverNotes as seedHandoverNotes,
   hostels as seedHostels,
   houseInfoCards as seedHouseInfoCards,
 } from "@/data/demo/seed";
 import type {
   Announcement,
   AnnouncementPriority,
+  HandoverNote,
   Hostel,
   HouseInfoCard,
   HouseInfoIconId,
@@ -26,6 +28,10 @@ let announcementList: Announcement[] = seedAnnouncements.map((a) =>
 
 let houseInfoCardList: HouseInfoCard[] = seedHouseInfoCards.map((c) =>
   structuredClone(c),
+);
+
+let handoverNoteList: HandoverNote[] = seedHandoverNotes.map((n) =>
+  structuredClone(n),
 );
 
 export type HostelProfilePatch = Partial<
@@ -53,6 +59,7 @@ export type HostelProfilePatch = Partial<
     | "keyInstructions"
     | "receptionPhone"
     | "emergencyContact"
+    | "evacuationGuidance"
   >
 >;
 
@@ -135,6 +142,7 @@ export function applyBlankHostelTemplate(hostelId: string): Hostel | null {
     entryNotes: "Any late-arrival notes for the desk.",
     receptionPhone: "",
     emergencyContact: "",
+    evacuationGuidance: "",
   };
   hostelById.set(hostelId, next);
   return next;
@@ -244,6 +252,80 @@ export function moveHouseInfoCard(
   updateHouseInfoCard(hostelId, a.id, { sortOrder: b.sortOrder });
   updateHouseInfoCard(hostelId, b.id, { sortOrder: orderA });
   return true;
+}
+
+function sortHandoverNotes(notes: HandoverNote[]): HandoverNote[] {
+  return [...notes].sort((a, b) => {
+    if (a.resolved !== b.resolved) return a.resolved ? 1 : -1;
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+}
+
+/** Open notes first (pinned → newest), then resolved. */
+export function listHandoverNotes(hostelId: string): HandoverNote[] {
+  return sortHandoverNotes(
+    handoverNoteList.filter((n) => n.hostelId === hostelId),
+  );
+}
+
+export function createHandoverNote(input: {
+  hostelId: string;
+  body: string;
+  authorLabel?: string;
+  pinned?: boolean;
+}): HandoverNote {
+  const note: HandoverNote = {
+    id: `ho_${Date.now().toString(36)}`,
+    hostelId: input.hostelId,
+    body: input.body.trim(),
+    authorLabel: (input.authorLabel ?? "Desk").trim() || "Desk",
+    createdAt: new Date().toISOString(),
+    pinned: Boolean(input.pinned),
+    resolved: false,
+  };
+  handoverNoteList = [note, ...handoverNoteList];
+  return note;
+}
+
+export function setHandoverNotePinned(
+  hostelId: string,
+  noteId: string,
+  pinned: boolean,
+): HandoverNote | null {
+  const idx = handoverNoteList.findIndex(
+    (n) => n.id === noteId && n.hostelId === hostelId,
+  );
+  if (idx < 0) return null;
+  const next: HandoverNote = { ...handoverNoteList[idx], pinned };
+  handoverNoteList = [
+    ...handoverNoteList.slice(0, idx),
+    next,
+    ...handoverNoteList.slice(idx + 1),
+  ];
+  return next;
+}
+
+export function setHandoverNoteResolved(
+  hostelId: string,
+  noteId: string,
+  resolved: boolean,
+): HandoverNote | null {
+  const idx = handoverNoteList.findIndex(
+    (n) => n.id === noteId && n.hostelId === hostelId,
+  );
+  if (idx < 0) return null;
+  const next: HandoverNote = {
+    ...handoverNoteList[idx],
+    resolved,
+    resolvedAt: resolved ? new Date().toISOString() : undefined,
+  };
+  handoverNoteList = [
+    ...handoverNoteList.slice(0, idx),
+    next,
+    ...handoverNoteList.slice(idx + 1),
+  ];
+  return next;
 }
 
 /** Guest-facing reads can optionally prefer staff-edited hostel/announcements. */

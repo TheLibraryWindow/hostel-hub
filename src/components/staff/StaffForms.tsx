@@ -85,6 +85,12 @@ export function HouseContentForm({ hostel }: { hostel: Hostel }) {
         </div>
         <div className="mt-4 space-y-4">
           <Field
+            name="evacuationGuidance"
+            label="Exit / evacuation guidance"
+            defaultValue={hostel.evacuationGuidance}
+            multiline
+          />
+          <Field
             name="keyInstructions"
             label="Key / entry instructions"
             defaultValue={hostel.keyInstructions}

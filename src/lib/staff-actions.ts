@@ -2,12 +2,15 @@
 
 import {
   applyBlankHostelTemplate,
+  createHandoverNote,
   createHouseInfoCard,
   deleteHouseInfoCard,
   listHouseInfoCards,
   moveHouseInfoCard,
   publishAnnouncement,
   resetHostelToSeed,
+  setHandoverNotePinned,
+  setHandoverNoteResolved,
   updateHostelProfile,
   updateHouseInfoCard,
 } from "@/data/demo/staff-store";
@@ -122,6 +125,7 @@ export async function saveHouseContent(
     keyInstructions: formString(formData, "keyInstructions") ?? "",
     receptionPhone: formString(formData, "receptionPhone") ?? "",
     emergencyContact: formString(formData, "emergencyContact") ?? "",
+    evacuationGuidance: formString(formData, "evacuationGuidance") ?? "",
   });
 
   revalidateGuestAndStaff();
@@ -178,6 +182,10 @@ export async function saveHostelProfile(
   if (receptionPhone !== undefined) patch.receptionPhone = receptionPhone;
   const emergencyContact = formString(formData, "emergencyContact");
   if (emergencyContact !== undefined) patch.emergencyContact = emergencyContact;
+  const evacuationGuidance = formString(formData, "evacuationGuidance");
+  if (evacuationGuidance !== undefined) {
+    patch.evacuationGuidance = evacuationGuidance;
+  }
 
   if (Object.keys(patch).length === 0) {
     return { error: "Nothing to save." };
@@ -397,4 +405,68 @@ export async function resetPendingArrival(
 
   revalidateGuestAndStaff();
   return { success: "Stay reset to pending — useful for replaying the desk story." };
+}
+
+export async function createStaffHandoverNote(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const body = String(formData.get("body") ?? "").trim();
+  if (body.length < 4) {
+    return { error: "Write a short note the next shift will understand." };
+  }
+
+  const authorLabel = String(formData.get("authorLabel") ?? "").trim();
+  const pinned = String(formData.get("pinned") ?? "") === "on";
+
+  createHandoverNote({
+    hostelId,
+    body,
+    authorLabel: authorLabel || "Desk",
+    pinned,
+  });
+
+  revalidateGuestAndStaff();
+  return { success: "Handover note added." };
+}
+
+export async function toggleStaffHandoverPin(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const noteId = String(formData.get("noteId") ?? "").trim();
+  const pinned = String(formData.get("pinned") ?? "") === "1";
+  if (!noteId) return { error: "Missing note." };
+
+  const updated = setHandoverNotePinned(hostelId, noteId, pinned);
+  if (!updated) return { error: "Could not update that note." };
+
+  revalidateGuestAndStaff();
+  return { success: pinned ? "Pinned for the next shift." : "Unpinned." };
+}
+
+export async function toggleStaffHandoverResolved(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const noteId = String(formData.get("noteId") ?? "").trim();
+  const resolved = String(formData.get("resolved") ?? "") === "1";
+  if (!noteId) return { error: "Missing note." };
+
+  const updated = setHandoverNoteResolved(hostelId, noteId, resolved);
+  if (!updated) return { error: "Could not update that note." };
+
+  revalidateGuestAndStaff();
+  return {
+    success: resolved ? "Marked resolved." : "Reopened for the desk.",
+  };
 }

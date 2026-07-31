@@ -17,6 +17,7 @@ import {
 import type {
   Announcement,
   Bed,
+  HandoverNote,
   Hostel,
   HostelEvent,
   HouseInfoCard,
@@ -156,6 +157,38 @@ export const announcements: Announcement[] = [
     endsAt: isoDaysFromNow(0, 23),
     actionLabel: "Kitchen guide",
     actionHref: "/guest/info?card=info_kitchen",
+  },
+];
+
+/** Shift handover book — night→day continuity for the staff desk. */
+export const handoverNotes: HandoverNote[] = [
+  {
+    id: "ho_boiler_night",
+    hostelId: "hst_garden_mad",
+    body: "Hot water was intermittent on floor 2 around 02:00 — reset the basement boiler. Watch it on the morning shift.",
+    authorLabel: "Night desk",
+    createdAt: isoHoursFromNow(-7),
+    pinned: true,
+    resolved: false,
+  },
+  {
+    id: "ho_river_late",
+    hostelId: "hst_garden_mad",
+    body: "River (pending PIN) said they’d arrive after 22:00 — leave the side-gate note on the counter.",
+    authorLabel: "Evening desk",
+    createdAt: isoHoursFromNow(-3),
+    pinned: false,
+    resolved: false,
+  },
+  {
+    id: "ho_lost_charger",
+    hostelId: "hst_garden_mad",
+    body: "Lost & found: black USB-C charger left in the cinema. Tagged under reception drawer.",
+    authorLabel: "Day desk",
+    createdAt: isoHoursFromNow(-26),
+    pinned: false,
+    resolved: true,
+    resolvedAt: isoHoursFromNow(-20),
   },
 ];
 
