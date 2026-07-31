@@ -3,16 +3,20 @@ import {
   faultTickets as seedFaultTickets,
   guestRequests as seedGuestRequests,
   getTravellerById,
+  incidentReports as seedIncidents,
   lostFoundItems as seedLostFound,
   rooms as allRooms,
   beds as allBeds,
 } from "@/data/demo/seed";
+import { listHandoverNotes } from "@/data/demo/staff-store";
 import { getActiveStaysLive } from "@/data/demo/stay-store";
 import { isSameLocalDay } from "@/lib/guest";
 import type {
   BedTurn,
   BedTurnReason,
   BedTurnStatus,
+  DailyCloseHandoverPin,
+  DailyCloseSnapshot,
   FaultSeverity,
   FaultStatus,
   FaultTicket,
@@ -20,6 +24,10 @@ import type {
   GuestRequestKind,
   GuestRequestStatus,
   HouseOpsModules,
+  IncidentCategory,
+  IncidentReport,
+  IncidentSeverity,
+  IncidentStatus,
   LostFoundItem,
   LostFoundStatus,
 } from "@/lib/types";
@@ -32,6 +40,17 @@ let lostFoundList: LostFoundItem[] = seedLostFound.map((i) =>
 let requestList: GuestRequest[] = seedGuestRequests.map((r) =>
   structuredClone(r),
 );
+let incidentList: IncidentReport[] = seedIncidents.map((i) =>
+  structuredClone(i),
+);
+let dailyCloseList: DailyCloseSnapshot[] = [];
+
+function localDateKey(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 function sortFaults(tickets: FaultTicket[]): FaultTicket[] {
   const severityRank: Record<FaultSeverity, number> = {
@@ -94,6 +113,29 @@ function sortRequests(requests: GuestRequest[]): GuestRequest[] {
   return [...requests].sort((a, b) => {
     if (statusRank[a.status] !== statusRank[b.status]) {
       return statusRank[a.status] - statusRank[b.status];
+    }
+    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  });
+}
+
+function sortIncidents(incidents: IncidentReport[]): IncidentReport[] {
+  const statusRank: Record<IncidentStatus, number> = {
+    open: 0,
+    reviewed: 1,
+    closed: 2,
+  };
+  const severityRank: Record<IncidentSeverity, number> = {
+    critical: 0,
+    high: 1,
+    medium: 2,
+    low: 3,
+  };
+  return [...incidents].sort((a, b) => {
+    if (statusRank[a.status] !== statusRank[b.status]) {
+      return statusRank[a.status] - statusRank[b.status];
+    }
+    if (severityRank[a.severity] !== severityRank[b.severity]) {
+      return severityRank[a.severity] - severityRank[b.severity];
     }
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
   });
@@ -398,6 +440,159 @@ export function setGuestRequestStatus(
   return next;
 }
 
+export function listIncidentReports(hostelId: string): IncidentReport[] {
+  return sortIncidents(incidentList.filter((i) => i.hostelId === hostelId));
+}
+
+export function createIncidentReport(input: {
+  hostelId: string;
+  category: IncidentCategory;
+  summary: string;
+  severity?: IncidentSeverity;
+  roomNote?: string;
+  guestNote?: string;
+  reportedBy?: string;
+}): IncidentReport {
+  const now = new Date().toISOString();
+  const report: IncidentReport = {
+    id: `inc_${Date.now().toString(36)}`,
+    hostelId: input.hostelId,
+    category: input.category,
+    summary: input.summary.trim(),
+    roomNote: input.roomNote?.trim() || undefined,
+    guestNote: input.guestNote?.trim() || undefined,
+    severity: input.severity ?? "medium",
+    status: "open",
+    reportedBy: (input.reportedBy ?? "Desk").trim() || "Desk",
+    createdAt: now,
+    updatedAt: now,
+  };
+  incidentList = [report, ...incidentList];
+  return report;
+}
+
+export function setIncidentReportStatus(
+  hostelId: string,
+  incidentId: string,
+  status: IncidentStatus,
+): IncidentReport | null {
+  const idx = incidentList.findIndex(
+    (i) => i.id === incidentId && i.hostelId === hostelId,
+  );
+  if (idx < 0) return null;
+  const next: IncidentReport = {
+    ...incidentList[idx],
+    status,
+    updatedAt: new Date().toISOString(),
+  };
+  incidentList = [
+    ...incidentList.slice(0, idx),
+    next,
+    ...incidentList.slice(idx + 1),
+  ];
+  return next;
+}
+
+/** Live preview of what Close day would capture right now. */
+export function buildDailyCloseDraft(
+  hostelId: string,
+  now = new Date(),
+): Omit<DailyCloseSnapshot, "id" | "closedAt" | "closedBy" | "note"> {
+  const hostelRooms = allRooms.filter((r) => r.hostelId === hostelId);
+  const roomIds = new Set(hostelRooms.map((r) => r.id));
+  const totalBeds = allBeds.filter((b) => roomIds.has(b.roomId)).length;
+  const active = getActiveStaysLive(hostelId, now);
+  const leavingToday = active.filter((s) => isSameLocalDay(s.checkOut, now))
+    .length;
+  const openFaults = faultList.filter(
+    (t) => t.hostelId === hostelId && t.status !== "done",
+  ).length;
+  const pendingGuestRequests = requestList.filter(
+    (r) =>
+      r.hostelId === hostelId &&
+      (r.status === "open" || r.status === "approved"),
+  ).length;
+  const openIncidents = incidentList.filter(
+    (i) => i.hostelId === hostelId && i.status !== "closed",
+  ).length;
+  const pinnedHandoverNotes: DailyCloseHandoverPin[] = listHandoverNotes(
+    hostelId,
+  )
+    .filter((n) => n.pinned && !n.resolved)
+    .map((n) => ({
+      id: n.id,
+      body: n.body,
+      authorLabel: n.authorLabel,
+    }));
+
+  return {
+    hostelId,
+    dateKey: localDateKey(now),
+    occupiedBeds: active.length,
+    totalBeds,
+    roomCount: hostelRooms.length,
+    leavingToday,
+    openFaults,
+    pendingGuestRequests,
+    openIncidents,
+    pinnedHandoverNotes,
+  };
+}
+
+export function listDailyCloseSnapshots(
+  hostelId: string,
+): DailyCloseSnapshot[] {
+  return [...dailyCloseList]
+    .filter((s) => s.hostelId === hostelId)
+    .sort(
+      (a, b) =>
+        new Date(b.closedAt).getTime() - new Date(a.closedAt).getTime(),
+    );
+}
+
+export function getDailyCloseForDate(
+  hostelId: string,
+  dateKey: string,
+): DailyCloseSnapshot | null {
+  return (
+    dailyCloseList.find(
+      (s) => s.hostelId === hostelId && s.dateKey === dateKey,
+    ) ?? null
+  );
+}
+
+/** Save (or replace same-day) dated house snapshot. */
+export function saveDailyCloseSnapshot(input: {
+  hostelId: string;
+  closedBy?: string;
+  note?: string;
+  now?: Date;
+}): DailyCloseSnapshot {
+  const now = input.now ?? new Date();
+  const draft = buildDailyCloseDraft(input.hostelId, now);
+  const snapshot: DailyCloseSnapshot = {
+    id: `close_${Date.now().toString(36)}`,
+    ...draft,
+    closedAt: now.toISOString(),
+    closedBy: (input.closedBy ?? "Desk").trim() || "Desk",
+    note: input.note?.trim() || undefined,
+  };
+
+  const existingIdx = dailyCloseList.findIndex(
+    (s) => s.hostelId === input.hostelId && s.dateKey === snapshot.dateKey,
+  );
+  if (existingIdx >= 0) {
+    dailyCloseList = [
+      ...dailyCloseList.slice(0, existingIdx),
+      snapshot,
+      ...dailyCloseList.slice(existingIdx + 1),
+    ];
+  } else {
+    dailyCloseList = [snapshot, ...dailyCloseList];
+  }
+  return snapshot;
+}
+
 export function countOpenHouseOps(
   hostelId: string,
   modules?: HouseOpsModules,
@@ -407,6 +602,7 @@ export function countOpenHouseOps(
   foundItems: number;
   openRequests: number;
   pendingApprovals: number;
+  openIncidents: number;
 } {
   syncDepartureTurns(hostelId);
   const openFaults =
@@ -442,11 +638,18 @@ export function countOpenHouseOps(
           (r) => r.hostelId === hostelId && r.status === "open",
         ).length
       : 0;
+  const openIncidents =
+    !modules || modules.incidentReports
+      ? incidentList.filter(
+          (i) => i.hostelId === hostelId && i.status !== "closed",
+        ).length
+      : 0;
   return {
     openFaults,
     dirtyOrCleaning,
     foundItems,
     openRequests,
     pendingApprovals,
+    openIncidents,
   };
 }

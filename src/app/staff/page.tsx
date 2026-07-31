@@ -200,7 +200,8 @@ export default async function StaffOverviewPage() {
                   houseOps.dirtyOrCleaning +
                   (modules.guestRequestApproval
                     ? houseOps.pendingApprovals
-                    : 0)}
+                    : 0) +
+                  houseOps.openIncidents}
               </p>
               <p className="type-caption">
                 {[
@@ -212,6 +213,9 @@ export default async function StaffOverviewPage() {
                     : null,
                   modules.guestRequestApproval && houseOps.pendingApprovals > 0
                     ? `${houseOps.pendingApprovals} pending`
+                    : null,
+                  modules.incidentReports
+                    ? `${houseOps.openIncidents} incident${houseOps.openIncidents === 1 ? "" : "s"}`
                     : null,
                 ]
                   .filter(Boolean)
@@ -439,7 +443,8 @@ export default async function StaffOverviewPage() {
                       houseOps.openFaults +
                         houseOps.dirtyOrCleaning +
                         houseOps.foundItems +
-                        houseOps.openRequests >
+                        houseOps.openRequests +
+                        houseOps.openIncidents >
                       0 ? (
                         <StatusChip tone="warning">Needs desk</StatusChip>
                       ) : (
@@ -501,6 +506,24 @@ export default async function StaffOverviewPage() {
                           ? `${houseOps.pendingApprovals} pending`
                           : `${houseOps.openRequests} open`}
                       </StatusChip>
+                    </li>
+                  ) : null}
+                  {modules.incidentReports ? (
+                    <li className="staff-desk__row staff-desk__row--compact">
+                      <p className="type-body-sm font-medium">Incidents</p>
+                      <StatusChip
+                        tone={
+                          houseOps.openIncidents > 0 ? "warning" : "success"
+                        }
+                      >
+                        {houseOps.openIncidents} open
+                      </StatusChip>
+                    </li>
+                  ) : null}
+                  {modules.dailyClose ? (
+                    <li className="staff-desk__row staff-desk__row--compact">
+                      <p className="type-body-sm font-medium">End-of-day close</p>
+                      <StatusChip tone="neutral">On House</StatusChip>
                     </li>
                   ) : null}
                 </ul>

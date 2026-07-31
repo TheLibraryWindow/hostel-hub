@@ -24,6 +24,7 @@ import type {
   Hostel,
   HostelEvent,
   HouseInfoCard,
+  IncidentReport,
   LostFoundItem,
   MeetPost,
   Recommendation,
@@ -95,6 +96,8 @@ export const hostels: Hostel[] = [
       bedTurns: true,
       lostFound: true,
       guestRequests: true,
+      incidentReports: true,
+      dailyClose: true,
       guestReportIssues: true,
       guestRequestApproval: true,
     },
@@ -364,6 +367,38 @@ export const guestRequests: GuestRequest[] = [
     decidedAt: isoHoursFromNow(-40),
     createdAt: isoHoursFromNow(-48),
     updatedAt: isoHoursFromNow(-36),
+  },
+];
+
+/** Staff-only incident reports for the House ops desk. */
+export const incidentReports: IncidentReport[] = [
+  {
+    id: "inc_noise_courtyard",
+    hostelId: "hst_garden_mad",
+    category: "conflict",
+    summary:
+      "Late-night argument in courtyard — two guests raised voices after quiet hours. Separated; both calmed.",
+    roomNote: "Courtyard",
+    guestNote: "Twin 12 guests · asked to keep it down",
+    severity: "medium",
+    status: "open",
+    reportedBy: "Night desk",
+    createdAt: isoHoursFromNow(-4),
+    updatedAt: isoHoursFromNow(-4),
+  },
+  {
+    id: "inc_slip_kitchen",
+    hostelId: "hst_garden_mad",
+    category: "injury",
+    summary:
+      "Guest slipped on wet kitchen floor near sink — minor bruise, first aid given, declined clinic.",
+    roomNote: "Kitchen",
+    guestNote: "Maya · Courtyard Dorm 4",
+    severity: "low",
+    status: "reviewed",
+    reportedBy: "Day desk",
+    createdAt: isoHoursFromNow(-28),
+    updatedAt: isoHoursFromNow(-20),
   },
 ];
 

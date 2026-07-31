@@ -7,13 +7,15 @@ export const FULL_HOUSE_OPS_MODULES: HouseOpsModules = {
   bedTurns: true,
   lostFound: true,
   guestRequests: true,
+  incidentReports: true,
+  dailyClose: true,
   guestReportIssues: true,
   guestRequestApproval: true,
 };
 
 /**
  * Blank hostel template — lean starter: handover + fault tickets (+ guest report).
- * Bed turns, lost & found, and guest requests stay off until Admin opts in.
+ * Bed turns, lost & found, guest requests, incidents, and daily close stay off.
  */
 export const LEAN_HOUSE_OPS_MODULES: HouseOpsModules = {
   shiftHandover: true,
@@ -21,6 +23,8 @@ export const LEAN_HOUSE_OPS_MODULES: HouseOpsModules = {
   bedTurns: false,
   lostFound: false,
   guestRequests: false,
+  incidentReports: false,
+  dailyClose: false,
   guestReportIssues: true,
   guestRequestApproval: false,
 };
@@ -45,6 +49,8 @@ export function normalizeHouseOpsModules(
     bedTurns: Boolean(input.bedTurns),
     lostFound: Boolean(input.lostFound),
     guestRequests,
+    incidentReports: Boolean(input.incidentReports),
+    dailyClose: Boolean(input.dailyClose),
     guestReportIssues: faultTickets && Boolean(input.guestReportIssues),
     guestRequestApproval: guestRequests && Boolean(input.guestRequestApproval),
   };
@@ -56,7 +62,9 @@ export function hasHouseFloorModules(modules: HouseOpsModules): boolean {
     modules.faultTickets ||
     modules.bedTurns ||
     modules.lostFound ||
-    modules.guestRequests
+    modules.guestRequests ||
+    modules.incidentReports ||
+    modules.dailyClose
   );
 }
 
@@ -94,5 +102,15 @@ export const HOUSE_OPS_MODULE_META = [
     key: "guestRequests" as const,
     label: "Guest request queue",
     blurb: "Late checkout, room moves, towels, and similar.",
+  },
+  {
+    key: "incidentReports" as const,
+    label: "Incident reports",
+    blurb: "Staff-only log for injury, theft, conflict, medical.",
+  },
+  {
+    key: "dailyClose" as const,
+    label: "End-of-day close",
+    blurb: "Save a dated snapshot of occupancy and open queues.",
   },
 ] as const;

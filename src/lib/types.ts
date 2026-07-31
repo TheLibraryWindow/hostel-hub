@@ -33,6 +33,10 @@ export interface HouseOpsModules {
   bedTurns: boolean;
   lostFound: boolean;
   guestRequests: boolean;
+  /** Staff-only incident log — injury, theft, conflict, medical, other. */
+  incidentReports: boolean;
+  /** End-of-day closing ritual — dated house snapshot in demo memory. */
+  dailyClose: boolean;
   /** Guest House “Something broken?” — only when faultTickets is on. */
   guestReportIssues: boolean;
   /**
@@ -233,6 +237,62 @@ export interface GuestRequest {
   decidedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Staff-only incident log — not shown to guests. */
+export type IncidentCategory =
+  | "injury"
+  | "theft"
+  | "conflict"
+  | "medical"
+  | "other";
+export type IncidentSeverity = "low" | "medium" | "high" | "critical";
+/** Simple desk flow: open → reviewed → closed. */
+export type IncidentStatus = "open" | "reviewed" | "closed";
+
+export interface IncidentReport {
+  id: string;
+  hostelId: string;
+  category: IncidentCategory;
+  summary: string;
+  /** Optional room / area note. */
+  roomNote?: string;
+  /** Optional guest context (name or stay hint — staff only). */
+  guestNote?: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  reportedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Pinned handover lines captured inside a daily close snapshot. */
+export interface DailyCloseHandoverPin {
+  id: string;
+  body: string;
+  authorLabel: string;
+}
+
+/**
+ * End-of-day house snapshot — occupancy + open queues frozen at close time.
+ * Stored in demo memory only.
+ */
+export interface DailyCloseSnapshot {
+  id: string;
+  hostelId: string;
+  /** Local calendar date key, YYYY-MM-DD. */
+  dateKey: string;
+  closedAt: string;
+  closedBy: string;
+  note?: string;
+  occupiedBeds: number;
+  totalBeds: number;
+  roomCount: number;
+  leavingToday: number;
+  openFaults: number;
+  pendingGuestRequests: number;
+  openIncidents: number;
+  pinnedHandoverNotes: DailyCloseHandoverPin[];
 }
 
 /** Curated icons staff pick for facility / rules cards on guest Info. */

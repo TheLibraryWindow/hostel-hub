@@ -20,11 +20,14 @@ import {
   createBedTurn,
   createFaultTicket,
   createGuestRequest,
+  createIncidentReport,
   createLostFoundItem,
+  saveDailyCloseSnapshot,
   setBedTurnStatus,
   setFaultTicketSeverity,
   setFaultTicketStatus,
   setGuestRequestStatus,
+  setIncidentReportStatus,
   setLostFoundStatus,
 } from "@/data/demo/house-ops-store";
 import { checkInStay, resetStayToUpcoming } from "@/data/demo/stay-store";
@@ -39,6 +42,9 @@ import type {
   GuestRequestStatus,
   HouseInfoIconId,
   HouseOpsModules,
+  IncidentCategory,
+  IncidentSeverity,
+  IncidentStatus,
   LostFoundStatus,
 } from "@/lib/types";
 import { revalidatePath } from "next/cache";
@@ -174,6 +180,8 @@ export async function saveHouseOpsModules(
     bedTurns: formBoolFlag(formData, "bedTurns"),
     lostFound: formBoolFlag(formData, "lostFound"),
     guestRequests: formBoolFlag(formData, "guestRequests"),
+    incidentReports: formBoolFlag(formData, "incidentReports"),
+    dailyClose: formBoolFlag(formData, "dailyClose"),
     guestReportIssues: formBoolFlag(formData, "guestReportIssues"),
     guestRequestApproval: formBoolFlag(formData, "guestRequestApproval"),
   };
@@ -868,5 +876,130 @@ export async function setStaffGuestRequestStatus(
           : statusRaw === "done"
             ? "Marked done."
             : "Back to pending.",
+  };
+}
+
+const INCIDENT_CATEGORIES = new Set<IncidentCategory>([
+  "injury",
+  "theft",
+  "conflict",
+  "medical",
+  "other",
+]);
+const INCIDENT_SEVERITIES = new Set<IncidentSeverity>([
+  "low",
+  "medium",
+  "high",
+  "critical",
+]);
+const INCIDENT_STATUSES = new Set<IncidentStatus>([
+  "open",
+  "reviewed",
+  "closed",
+]);
+
+export async function createStaffIncidentReport(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const blocked = requireModule(
+    hostelId,
+    "incidentReports",
+    "Incident reports are off — enable them under Admin → House ops.",
+  );
+  if (blocked) return blocked;
+
+  const summary = String(formData.get("summary") ?? "").trim();
+  if (summary.length < 8) {
+    return { error: "Add a clear summary of what happened." };
+  }
+
+  const categoryRaw = String(formData.get("category") ?? "other").trim();
+  const category = INCIDENT_CATEGORIES.has(categoryRaw as IncidentCategory)
+    ? (categoryRaw as IncidentCategory)
+    : "other";
+  const severityRaw = String(formData.get("severity") ?? "medium").trim();
+  const severity = INCIDENT_SEVERITIES.has(severityRaw as IncidentSeverity)
+    ? (severityRaw as IncidentSeverity)
+    : "medium";
+
+  createIncidentReport({
+    hostelId,
+    category,
+    summary,
+    severity,
+    roomNote: String(formData.get("roomNote") ?? "").trim() || undefined,
+    guestNote: String(formData.get("guestNote") ?? "").trim() || undefined,
+    reportedBy: String(formData.get("reportedBy") ?? "").trim() || "Desk",
+  });
+
+  revalidateGuestAndStaff();
+  return { success: "Incident logged." };
+}
+
+export async function setStaffIncidentStatus(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const blocked = requireModule(
+    hostelId,
+    "incidentReports",
+    "Incident reports are off — enable them under Admin → House ops.",
+  );
+  if (blocked) return blocked;
+
+  const incidentId = String(formData.get("incidentId") ?? "").trim();
+  const statusRaw = String(formData.get("status") ?? "").trim();
+  if (!incidentId || !INCIDENT_STATUSES.has(statusRaw as IncidentStatus)) {
+    return { error: "Could not update that incident." };
+  }
+
+  const updated = setIncidentReportStatus(
+    hostelId,
+    incidentId,
+    statusRaw as IncidentStatus,
+  );
+  if (!updated) return { error: "Could not update that incident." };
+
+  revalidateGuestAndStaff();
+  return {
+    success:
+      statusRaw === "closed"
+        ? "Incident closed."
+        : statusRaw === "reviewed"
+          ? "Marked reviewed."
+          : "Reopened.",
+  };
+}
+
+export async function closeStaffDay(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const hostelId = await getStaffHostelId();
+  if (!hostelId) return { error: "Staff session expired." };
+
+  const blocked = requireModule(
+    hostelId,
+    "dailyClose",
+    "End-of-day close is off — enable it under Admin → House ops.",
+  );
+  if (blocked) return blocked;
+
+  const snapshot = saveDailyCloseSnapshot({
+    hostelId,
+    closedBy: String(formData.get("closedBy") ?? "").trim() || "Desk",
+    note: String(formData.get("note") ?? "").trim() || undefined,
+  });
+
+  revalidateGuestAndStaff();
+  return {
+    success: `Day closed for ${snapshot.dateKey} — snapshot saved.`,
   };
 }

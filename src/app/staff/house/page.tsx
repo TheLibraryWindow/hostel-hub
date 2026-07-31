@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   StaffBedTurnPanel,
+  StaffDailyClosePanel,
   StaffFaultPanel,
   StaffGuestRequestPanel,
+  StaffIncidentPanel,
   StaffLostFoundPanel,
 } from "@/components/staff/StaffHouseOpsPanels";
 import { StaffHeadingWithInfo } from "@/components/staff/StaffInfoTip";
@@ -14,10 +16,13 @@ import {
   rooms as allRooms,
 } from "@/data/demo/seed";
 import {
+  buildDailyCloseDraft,
   countOpenHouseOps,
   listBedTurns,
+  listDailyCloseSnapshots,
   listFaultTickets,
   listGuestRequests,
+  listIncidentReports,
   listLostFoundItems,
 } from "@/data/demo/house-ops-store";
 import { getStaffHostel } from "@/data/demo/staff-store";
@@ -45,6 +50,15 @@ export default async function StaffHousePage() {
   const turns = modules.bedTurns ? listBedTurns(hostel.id) : [];
   const lostFound = modules.lostFound ? listLostFoundItems(hostel.id) : [];
   const requests = modules.guestRequests ? listGuestRequests(hostel.id) : [];
+  const incidents = modules.incidentReports
+    ? listIncidentReports(hostel.id)
+    : [];
+  const closeDraft = modules.dailyClose
+    ? buildDailyCloseDraft(hostel.id)
+    : null;
+  const closeSnapshots = modules.dailyClose
+    ? listDailyCloseSnapshots(hostel.id)
+    : [];
   const counts = countOpenHouseOps(hostel.id, modules);
 
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostel.id);
@@ -70,6 +84,11 @@ export default async function StaffHousePage() {
   const pendingApprovals = modules.guestRequestApproval
     ? requests.filter((r) => r.status === "open").length
     : 0;
+  const openIncidents = incidents.filter((i) => i.status !== "closed").length;
+  const todayClosed = Boolean(
+    closeDraft &&
+      closeSnapshots.some((s) => s.dateKey === closeDraft.dateKey),
+  );
 
   const metricBits: string[] = [];
   if (modules.faultTickets) metricBits.push(`${counts.openFaults} faults`);
@@ -81,6 +100,9 @@ export default async function StaffHousePage() {
         ? `${counts.pendingApprovals} pending`
         : `${counts.openRequests} requests`,
     );
+  }
+  if (modules.incidentReports) {
+    metricBits.push(`${counts.openIncidents} incidents`);
   }
 
   return (
@@ -112,7 +134,7 @@ export default async function StaffHousePage() {
             <StaffHeadingWithInfo
               id="house-empty"
               title="No House modules on"
-              info="This hostel has turned off fault tickets, bed turns, lost & found, and guest requests."
+              info="This hostel has turned off fault tickets, bed turns, lost & found, guest requests, incidents, and daily close."
             />
             <p className="mt-3 type-body-sm text-text-secondary">
               Enable the queues you use under Admin — staff only see what this
@@ -162,6 +184,26 @@ export default async function StaffHousePage() {
                     {modules.guestRequestApproval
                       ? "Awaiting Approve / Decline"
                       : "Open or approved"}
+                  </p>
+                </div>
+              ) : null}
+              {modules.incidentReports ? (
+                <div className="staff-desk__metric">
+                  <p className="staff-kicker">Incidents</p>
+                  <p className="staff-desk__metric-value">{openIncidents}</p>
+                  <p className="type-caption">Open or reviewed</p>
+                </div>
+              ) : null}
+              {modules.dailyClose ? (
+                <div className="staff-desk__metric">
+                  <p className="staff-kicker">Day close</p>
+                  <p className="staff-desk__metric-value">
+                    {todayClosed ? "Done" : "—"}
+                  </p>
+                  <p className="type-caption">
+                    {todayClosed
+                      ? `Saved for ${closeDraft?.dateKey}`
+                      : "Not closed yet today"}
                   </p>
                 </div>
               ) : null}
@@ -278,6 +320,58 @@ export default async function StaffHousePage() {
                     <StaffGuestRequestPanel
                       requests={requests}
                       requireApproval={modules.guestRequestApproval}
+                    />
+                  </section>
+                ) : null}
+
+                {modules.incidentReports ? (
+                  <section
+                    className="staff-panel"
+                    aria-labelledby="house-incidents"
+                  >
+                    <div className="staff-panel__head">
+                      <StaffHeadingWithInfo
+                        id="house-incidents"
+                        title="Incident reports"
+                        info="Staff-only log — injury, theft, conflict, medical. Open → reviewed → closed. Never shown to guests."
+                        after={
+                          openIncidents > 0 ? (
+                            <StatusChip tone="warning">
+                              {openIncidents} open
+                            </StatusChip>
+                          ) : (
+                            <StatusChip tone="success">Clear</StatusChip>
+                          )
+                        }
+                      />
+                    </div>
+                    <StaffIncidentPanel incidents={incidents} />
+                  </section>
+                ) : null}
+
+                {modules.dailyClose && closeDraft ? (
+                  <section
+                    className="staff-panel"
+                    aria-labelledby="house-daily-close"
+                  >
+                    <div className="staff-panel__head">
+                      <StaffHeadingWithInfo
+                        id="house-daily-close"
+                        title="End-of-day close"
+                        info="Closing ritual: freeze occupancy, open faults, pending requests, open incidents, and pinned handover notes into a dated snapshot."
+                        after={
+                          todayClosed ? (
+                            <StatusChip tone="success">Closed today</StatusChip>
+                          ) : (
+                            <StatusChip tone="neutral">Open</StatusChip>
+                          )
+                        }
+                      />
+                    </div>
+                    <StaffDailyClosePanel
+                      draft={closeDraft}
+                      snapshots={closeSnapshots}
+                      todayClosed={todayClosed}
                     />
                   </section>
                 ) : null}

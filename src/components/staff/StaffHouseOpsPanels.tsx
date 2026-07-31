@@ -4,24 +4,32 @@ import { useActionState, useMemo, useState } from "react";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { formatRelativeTime } from "@/lib/guest";
 import {
+  closeStaffDay,
   createStaffBedTurn,
   createStaffFaultTicket,
   createStaffGuestRequest,
+  createStaffIncidentReport,
   createStaffLostFound,
   setStaffBedTurnStatus,
   setStaffFaultSeverity,
   setStaffFaultStatus,
   setStaffGuestRequestStatus,
+  setStaffIncidentStatus,
   setStaffLostFoundStatus,
   type StaffFormState,
 } from "@/lib/staff-actions";
 import type {
   BedTurn,
+  DailyCloseSnapshot,
   FaultSeverity,
   FaultStatus,
   FaultTicket,
   GuestRequest,
   GuestRequestKind,
+  IncidentCategory,
+  IncidentReport,
+  IncidentSeverity,
+  IncidentStatus,
   LostFoundItem,
 } from "@/lib/types";
 
@@ -928,6 +936,422 @@ export function StaffGuestRequestPanel({
                   request={request}
                   requireApproval={requireApproval}
                 />
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+const CATEGORY_LABEL: Record<IncidentCategory, string> = {
+  injury: "Injury",
+  theft: "Theft",
+  conflict: "Conflict",
+  medical: "Medical",
+  other: "Other",
+};
+
+function incidentSeverityTone(
+  severity: IncidentSeverity,
+): "neutral" | "warning" | "info" | "accent" {
+  switch (severity) {
+    case "critical":
+    case "high":
+      return "warning";
+    case "medium":
+      return "accent";
+    default:
+      return "neutral";
+  }
+}
+
+function incidentStatusTone(
+  status: IncidentStatus,
+): "neutral" | "success" | "warning" | "info" {
+  switch (status) {
+    case "closed":
+      return "success";
+    case "reviewed":
+      return "info";
+    default:
+      return "warning";
+  }
+}
+
+function IncidentActions({ incident }: { incident: IncidentReport }) {
+  const [state, action, pending] = useActionState(
+    setStaffIncidentStatus,
+    initial,
+  );
+
+  return (
+    <div className="staff-house__item-actions">
+      <form action={action} className="staff-house__chip-row">
+        <input type="hidden" name="incidentId" value={incident.id} />
+        {incident.status !== "open" ? (
+          <button
+            type="submit"
+            name="status"
+            value="open"
+            disabled={pending}
+            className="staff-ops__ghost staff-handover__btn"
+          >
+            Open
+          </button>
+        ) : null}
+        {incident.status !== "reviewed" ? (
+          <button
+            type="submit"
+            name="status"
+            value="reviewed"
+            disabled={pending}
+            className="staff-ops__ghost staff-handover__btn"
+          >
+            Reviewed
+          </button>
+        ) : null}
+        {incident.status !== "closed" ? (
+          <button
+            type="submit"
+            name="status"
+            value="closed"
+            disabled={pending}
+            className="staff-ops__ghost staff-handover__btn"
+          >
+            Close
+          </button>
+        ) : null}
+      </form>
+      {state.error ? (
+        <span className="type-caption text-error" role="alert">
+          {state.error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function StaffIncidentPanel({
+  incidents,
+}: {
+  incidents: IncidentReport[];
+}) {
+  const [state, action, pending] = useActionState(
+    createStaffIncidentReport,
+    initial,
+  );
+  const open = incidents.filter((i) => i.status !== "closed");
+  const closed = incidents.filter((i) => i.status === "closed");
+
+  return (
+    <div className="staff-house">
+      <form action={action} className="staff-handover__compose">
+        <div>
+          <label
+            htmlFor="incident-summary"
+            className="type-label text-text-muted"
+          >
+            What happened
+          </label>
+          <textarea
+            id="incident-summary"
+            name="summary"
+            rows={2}
+            required
+            placeholder="Short factual summary for the desk log."
+            className="mt-2 w-full resize-y rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 type-body-sm"
+          />
+        </div>
+        <div className="staff-handover__compose-row">
+          <div className="min-w-0 flex-1">
+            <label
+              htmlFor="incident-category"
+              className="type-label text-text-muted"
+            >
+              Type
+            </label>
+            <select
+              id="incident-category"
+              name="category"
+              defaultValue="other"
+              className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 type-body-sm"
+            >
+              <option value="injury">Injury</option>
+              <option value="theft">Theft</option>
+              <option value="conflict">Conflict</option>
+              <option value="medical">Medical</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div className="min-w-0" style={{ width: "8.5rem" }}>
+            <label
+              htmlFor="incident-severity"
+              className="type-label text-text-muted"
+            >
+              Severity
+            </label>
+            <select
+              id="incident-severity"
+              name="severity"
+              defaultValue="medium"
+              className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 type-body-sm"
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </div>
+        </div>
+        <div className="staff-handover__compose-row">
+          <div className="min-w-0 flex-1">
+            <label
+              htmlFor="incident-room"
+              className="type-label text-text-muted"
+            >
+              Room / area (optional)
+            </label>
+            <input
+              id="incident-room"
+              name="roomNote"
+              placeholder="e.g. Courtyard · Kitchen"
+              className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 type-body-sm"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <label
+              htmlFor="incident-guest"
+              className="type-label text-text-muted"
+            >
+              Guest note (optional)
+            </label>
+            <input
+              id="incident-guest"
+              name="guestNote"
+              placeholder="Name / bed — staff only"
+              className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 type-body-sm"
+            />
+          </div>
+        </div>
+        <FormFeedback state={state} />
+        <button
+          type="submit"
+          disabled={pending}
+          className="staff-ops__primary staff-ops__primary--block"
+        >
+          {pending ? "Saving…" : "Log incident"}
+        </button>
+      </form>
+
+      {open.length === 0 ? (
+        <p className="staff-hint mt-4">No open incidents.</p>
+      ) : (
+        <ul className="staff-handover__list" aria-label="Open incidents">
+          {open.map((incident) => (
+            <li key={incident.id} className="staff-handover__item">
+              <div className="staff-handover__item-head">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusChip tone={incidentStatusTone(incident.status)}>
+                    {incident.status === "reviewed" ? "Reviewed" : "Open"}
+                  </StatusChip>
+                  <StatusChip tone={incidentSeverityTone(incident.severity)}>
+                    {incident.severity}
+                  </StatusChip>
+                  <StatusChip tone="neutral">
+                    {CATEGORY_LABEL[incident.category]}
+                  </StatusChip>
+                  <span className="type-caption text-text-muted">
+                    {incident.reportedBy} ·{" "}
+                    {formatRelativeTime(incident.updatedAt)}
+                  </span>
+                </div>
+              </div>
+              <p className="staff-handover__body mt-1">{incident.summary}</p>
+              {incident.roomNote || incident.guestNote ? (
+                <p className="mt-1 type-caption text-text-muted">
+                  {[incident.roomNote, incident.guestNote]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              <IncidentActions incident={incident} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {closed.length > 0 ? (
+        <details className="staff-handover__resolved">
+          <summary className="type-caption text-text-muted">
+            {closed.length} closed
+          </summary>
+          <ul className="staff-handover__list staff-handover__list--resolved">
+            {closed.map((incident) => (
+              <li
+                key={incident.id}
+                className="staff-handover__item staff-handover__item--resolved"
+              >
+                <p className="type-caption text-text-muted">
+                  {CATEGORY_LABEL[incident.category]} ·{" "}
+                  {incident.summary.slice(0, 72)}
+                  {incident.summary.length > 72 ? "…" : ""} ·{" "}
+                  {formatRelativeTime(incident.updatedAt)}
+                </p>
+                <IncidentActions incident={incident} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+type DailyCloseDraft = Omit<
+  DailyCloseSnapshot,
+  "id" | "closedAt" | "closedBy" | "note"
+>;
+
+export function StaffDailyClosePanel({
+  draft,
+  snapshots,
+  todayClosed,
+}: {
+  draft: DailyCloseDraft;
+  snapshots: DailyCloseSnapshot[];
+  todayClosed: boolean;
+}) {
+  const [state, action, pending] = useActionState(closeStaffDay, initial);
+
+  return (
+    <div className="staff-house">
+      <div className="staff-desk__list staff-desk__list--compact mb-4">
+        <div className="staff-desk__row staff-desk__row--compact">
+          <p className="type-body-sm font-medium">Occupancy</p>
+          <p className="type-caption text-text-muted">
+            {draft.occupiedBeds} / {draft.totalBeds} beds · {draft.roomCount}{" "}
+            rooms · {draft.leavingToday} leaving
+          </p>
+        </div>
+        <div className="staff-desk__row staff-desk__row--compact">
+          <p className="type-body-sm font-medium">Open faults</p>
+          <StatusChip tone={draft.openFaults > 0 ? "warning" : "success"}>
+            {draft.openFaults}
+          </StatusChip>
+        </div>
+        <div className="staff-desk__row staff-desk__row--compact">
+          <p className="type-body-sm font-medium">Pending requests</p>
+          <StatusChip
+            tone={draft.pendingGuestRequests > 0 ? "warning" : "success"}
+          >
+            {draft.pendingGuestRequests}
+          </StatusChip>
+        </div>
+        <div className="staff-desk__row staff-desk__row--compact">
+          <p className="type-body-sm font-medium">Open incidents</p>
+          <StatusChip tone={draft.openIncidents > 0 ? "warning" : "success"}>
+            {draft.openIncidents}
+          </StatusChip>
+        </div>
+        <div className="staff-desk__row staff-desk__row--compact">
+          <p className="type-body-sm font-medium">Pinned handover</p>
+          <StatusChip
+            tone={draft.pinnedHandoverNotes.length > 0 ? "info" : "neutral"}
+          >
+            {draft.pinnedHandoverNotes.length}
+          </StatusChip>
+        </div>
+      </div>
+
+      {draft.pinnedHandoverNotes.length > 0 ? (
+        <ul
+          className="staff-handover__list mb-4"
+          aria-label="Pinned handover notes"
+        >
+          {draft.pinnedHandoverNotes.map((note) => (
+            <li
+              key={note.id}
+              className="staff-handover__item staff-handover__item--pinned"
+            >
+              <p className="type-caption text-text-muted">{note.authorLabel}</p>
+              <p className="staff-handover__body">{note.body}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="staff-hint mb-4">
+          No pinned open handover notes right now.
+        </p>
+      )}
+
+      <form action={action} className="staff-handover__compose">
+        <div className="staff-handover__compose-row">
+          <div className="min-w-0" style={{ width: "9rem" }}>
+            <label htmlFor="close-by" className="type-label text-text-muted">
+              Closed by
+            </label>
+            <input
+              id="close-by"
+              name="closedBy"
+              placeholder="Desk"
+              defaultValue="Desk"
+              className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 type-body-sm"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <label htmlFor="close-note" className="type-label text-text-muted">
+              Closing note (optional)
+            </label>
+            <input
+              id="close-note"
+              name="note"
+              placeholder="Anything the next shift should know"
+              className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 type-body-sm"
+            />
+          </div>
+        </div>
+        <FormFeedback state={state} />
+        <button
+          type="submit"
+          disabled={pending}
+          className="staff-ops__primary staff-ops__primary--block"
+        >
+          {pending
+            ? "Saving…"
+            : todayClosed
+              ? `Update close for ${draft.dateKey}`
+              : `Close day · ${draft.dateKey}`}
+        </button>
+      </form>
+
+      {snapshots.length > 0 ? (
+        <details className="staff-handover__resolved" open>
+          <summary className="type-caption text-text-muted">
+            {snapshots.length} saved snapshot
+            {snapshots.length === 1 ? "" : "s"}
+          </summary>
+          <ul className="staff-handover__list staff-handover__list--resolved">
+            {snapshots.map((snap) => (
+              <li key={snap.id} className="staff-handover__item">
+                <div className="staff-handover__item-head">
+                  <p className="type-body-sm font-semibold text-text-primary">
+                    {snap.dateKey}
+                  </p>
+                  <span className="type-caption text-text-muted">
+                    {snap.closedBy} · {formatRelativeTime(snap.closedAt)}
+                  </span>
+                </div>
+                <p className="type-caption text-text-muted mt-1">
+                  {snap.occupiedBeds}/{snap.totalBeds} beds · {snap.openFaults}{" "}
+                  faults · {snap.pendingGuestRequests} requests ·{" "}
+                  {snap.openIncidents} incidents ·{" "}
+                  {snap.pinnedHandoverNotes.length} pinned
+                </p>
+                {snap.note ? (
+                  <p className="staff-handover__body mt-1">{snap.note}</p>
+                ) : null}
               </li>
             ))}
           </ul>

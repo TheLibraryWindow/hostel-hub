@@ -151,7 +151,7 @@ export function StaffHouseOpsModulesSection({
       <StaffHeadingWithInfo
         id="admin-modules"
         title="House ops modules"
-        info="Switch desk and guest queues on or off per hostel. Garden demo starts with the full suite; blank setup is leaner. Guest reporting needs tickets; guest request approval needs the request queue."
+        info="Switch desk and guest queues on or off per hostel. Garden demo starts with the full suite; blank setup is leaner (no incidents or daily close). Guest reporting needs tickets; guest request approval needs the request queue."
       />
       <div className="mt-5">
         <StaffHouseOpsModulesForm
