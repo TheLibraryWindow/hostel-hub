@@ -37,11 +37,3 @@ export function HouseAsideHeader({
     </header>
   );
 }
-
-export function HouseStageHint() {
-  return (
-    <p className="mb-3 type-label text-text-muted">
-      Stay essentials · glance first, then browse by need
-    </p>
-  );
-}

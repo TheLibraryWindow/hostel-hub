@@ -20,6 +20,9 @@ export type AnnouncementPriority = "low" | "normal" | "high" | "emergency";
 
 export type EntryMethod = "door-code" | "swipe-key" | "physical-key" | "reception";
 
+/** Demo billing tier — gates scouted nights / venue deals (Pro). */
+export type SubscriptionTier = "starter" | "growth" | "pro";
+
 export interface Hostel {
   id: string;
   code: string;
@@ -53,6 +56,8 @@ export interface Hostel {
   keyInstructions: string;
   entryNotes: string;
   atmosphere: AtmosphereTag[];
+  /** Demo plan; Pro unlocks scouted nights & negotiated venue deals on Out. */
+  subscriptionTier?: SubscriptionTier;
 }
 
 export interface Room {
@@ -117,6 +122,44 @@ export interface Announcement {
   actionHref?: string;
 }
 
+/** Curated icons staff pick for facility / rules cards on guest Info. */
+export type HouseInfoIconId =
+  | "kitchen"
+  | "cinema"
+  | "laundry"
+  | "courtyard"
+  | "wifi"
+  | "luggage"
+  | "safety"
+  | "quiet"
+  | "bathroom"
+  | "general";
+
+/** Staff-managed facility or rules cards shown on the guest Info tab. */
+export interface HouseInfoCard {
+  id: string;
+  hostelId: string;
+  title: string;
+  body: string;
+  iconId: HouseInfoIconId;
+  sortOrder: number;
+  updatedAt?: string;
+}
+
+/**
+ * HostelHub-scouted commercial offers on Out.
+ * Honest demo labels — not a generic city listings feed.
+ */
+export type OutDealKind = "house-deal" | "scouted-night" | "partner-offer";
+
+export interface OutDeal {
+  kind: OutDealKind;
+  /** Short guest-facing offer, e.g. "€8 entry with Garden wristband". */
+  offerLabel: string;
+  /** Illustrative commercial terms for the sales demo. */
+  isExample?: boolean;
+}
+
 export interface HostelEvent {
   id: string;
   hostelId: string;
@@ -140,6 +183,8 @@ export interface HostelEvent {
   longitude: number;
   /** Editorial highlight for “Top events” on the guest Events page. */
   featured?: boolean;
+  /** Negotiated / scouted offer arranged for this hostel’s guests. */
+  deal?: OutDeal;
 }
 
 export type RecommendationCategory =
@@ -167,6 +212,8 @@ export interface Recommendation {
   /** Place coordinates (WGS84) for the Explore map. */
   latitude: number;
   longitude: number;
+  /** Standing venue offer negotiated for hostel guests (optional). */
+  deal?: OutDeal;
 }
 
 export interface WeatherSnapshot {

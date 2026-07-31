@@ -6,7 +6,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
-  title: "Staff access",
+  title: "Reception access",
 };
 
 export default async function StaffAccessPage() {
@@ -16,11 +16,12 @@ export default async function StaffAccessPage() {
   return (
     <StaffPageShell showNav={false}>
       <main className="staff-ops__main staff-ops__main--narrow">
-        <p className="staff-kicker">HostelHub Staff</p>
-        <h1 className="staff-page-title">Open the control center</h1>
+        <p className="staff-kicker">Reception</p>
+        <h1 className="staff-page-title">Open the desk</h1>
         <p className="staff-lead">
-          Reception ops for guest appearance, house content, and the in-house
-          roster — not the guest chapter app.
+          Staff desk for day-to-day ops — arrivals, stay PINs and house notices.
+          Once inside, Admin holds hostel settings: profile, appearance,
+          essentials and guide cards.
         </p>
         <StaffAccessForm />
         <p className="mt-8 type-caption">

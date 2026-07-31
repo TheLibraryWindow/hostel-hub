@@ -5,10 +5,19 @@ import type { Recommendation } from "@/lib/types";
 
 const priceMarks = ["€", "€€", "€€€", "€€€€"] as const;
 
-export function FeaturedExperience({ place }: { place: Recommendation }) {
+export function FeaturedExperience({
+  place,
+  compact = false,
+}: {
+  place: Recommendation;
+  /** Shorter media for House aside / dense layouts */
+  compact?: boolean;
+}) {
   return (
     <article className="overflow-hidden rounded-[var(--radius-xl)] bg-surface-inverse text-text-inverse shadow-lift">
-      <div className="relative aspect-[4/5] min-h-[22rem] sm:aspect-[5/4] sm:min-h-0">
+      <div
+        className={`featured-experience__media relative${compact ? " featured-experience__media--compact" : " aspect-[4/5] min-h-[22rem] sm:aspect-[5/4] sm:min-h-0"}`}
+      >
         <Image
           src={place.imageUrl}
           alt=""
@@ -36,10 +45,10 @@ export function FeaturedExperience({ place }: { place: Recommendation }) {
           <div className="mt-5 flex items-center justify-between gap-3">
             <p className="type-caption text-text-inverse/70">{place.distanceLabel}</p>
             <Link
-              href="/guest/explore"
-              className="rounded-full bg-surface-elevated px-4 py-2.5 text-sm font-medium text-text-primary transition-transform hover:scale-[1.02]"
+              href="/guest/out"
+              className="rounded-[var(--radius-control)] bg-surface-elevated px-4 py-2.5 text-sm font-medium text-text-primary transition-transform hover:scale-[1.02]"
             >
-              Explore nearby
+              See it on Out
             </Link>
           </div>
         </div>

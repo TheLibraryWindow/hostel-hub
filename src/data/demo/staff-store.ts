@@ -1,8 +1,15 @@
 import {
   announcements as seedAnnouncements,
   hostels as seedHostels,
+  houseInfoCards as seedHouseInfoCards,
 } from "@/data/demo/seed";
-import type { Announcement, AnnouncementPriority, Hostel } from "@/lib/types";
+import type {
+  Announcement,
+  AnnouncementPriority,
+  Hostel,
+  HouseInfoCard,
+  HouseInfoIconId,
+} from "@/lib/types";
 
 /** Mutable demo copies so reception can edit house content without a database. */
 const hostelById = new Map<string, Hostel>(
@@ -15,6 +22,10 @@ const seedSnapshot = new Map<string, Hostel>(
 
 let announcementList: Announcement[] = seedAnnouncements.map((a) =>
   structuredClone(a),
+);
+
+let houseInfoCardList: HouseInfoCard[] = seedHouseInfoCards.map((c) =>
+  structuredClone(c),
 );
 
 export type HostelProfilePatch = Partial<
@@ -55,6 +66,12 @@ export function listStaffAnnouncements(hostelId: string): Announcement[] {
     .sort(
       (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
     );
+}
+
+export function listHouseInfoCards(hostelId: string): HouseInfoCard[] {
+  return houseInfoCardList
+    .filter((c) => c.hostelId === hostelId)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title));
 }
 
 export function updateHouseContent(
@@ -157,6 +174,78 @@ export function publishAnnouncement(input: {
   return announcement;
 }
 
+export function createHouseInfoCard(input: {
+  hostelId: string;
+  title: string;
+  body: string;
+  iconId: HouseInfoIconId;
+}): HouseInfoCard {
+  const existing = listHouseInfoCards(input.hostelId);
+  const maxOrder = existing.reduce((m, c) => Math.max(m, c.sortOrder), 0);
+  const card: HouseInfoCard = {
+    id: `info_${Date.now().toString(36)}`,
+    hostelId: input.hostelId,
+    title: input.title.trim(),
+    body: input.body.trim(),
+    iconId: input.iconId,
+    sortOrder: maxOrder + 10,
+    updatedAt: new Date().toISOString(),
+  };
+  houseInfoCardList = [...houseInfoCardList, card];
+  return card;
+}
+
+export function updateHouseInfoCard(
+  hostelId: string,
+  cardId: string,
+  patch: Partial<Pick<HouseInfoCard, "title" | "body" | "iconId" | "sortOrder">>,
+): HouseInfoCard | null {
+  const idx = houseInfoCardList.findIndex(
+    (c) => c.id === cardId && c.hostelId === hostelId,
+  );
+  if (idx < 0) return null;
+  const next: HouseInfoCard = {
+    ...houseInfoCardList[idx],
+    ...patch,
+    title: patch.title !== undefined ? patch.title.trim() : houseInfoCardList[idx].title,
+    body: patch.body !== undefined ? patch.body.trim() : houseInfoCardList[idx].body,
+    updatedAt: new Date().toISOString(),
+  };
+  houseInfoCardList = [
+    ...houseInfoCardList.slice(0, idx),
+    next,
+    ...houseInfoCardList.slice(idx + 1),
+  ];
+  return next;
+}
+
+export function deleteHouseInfoCard(hostelId: string, cardId: string): boolean {
+  const before = houseInfoCardList.length;
+  houseInfoCardList = houseInfoCardList.filter(
+    (c) => !(c.id === cardId && c.hostelId === hostelId),
+  );
+  return houseInfoCardList.length < before;
+}
+
+export function moveHouseInfoCard(
+  hostelId: string,
+  cardId: string,
+  direction: "up" | "down",
+): boolean {
+  const cards = listHouseInfoCards(hostelId);
+  const index = cards.findIndex((c) => c.id === cardId);
+  if (index < 0) return false;
+  const swapWith = direction === "up" ? index - 1 : index + 1;
+  if (swapWith < 0 || swapWith >= cards.length) return false;
+
+  const a = cards[index];
+  const b = cards[swapWith];
+  const orderA = a.sortOrder;
+  updateHouseInfoCard(hostelId, a.id, { sortOrder: b.sortOrder });
+  updateHouseInfoCard(hostelId, b.id, { sortOrder: orderA });
+  return true;
+}
+
 /** Guest-facing reads can optionally prefer staff-edited hostel/announcements. */
 export function getLiveHostel(hostelId: string): Hostel | null {
   return getStaffHostel(hostelId);
@@ -166,4 +255,8 @@ export function getLiveAnnouncements(hostelId: string, now = new Date()): Announ
   return listStaffAnnouncements(hostelId).filter(
     (a) => new Date(a.startsAt) <= now && new Date(a.endsAt) >= now,
   );
+}
+
+export function getLiveHouseInfoCards(hostelId: string): HouseInfoCard[] {
+  return listHouseInfoCards(hostelId);
 }

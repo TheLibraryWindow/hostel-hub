@@ -24,7 +24,7 @@ export default async function StaffInvitePage() {
     <StaffPageShell hostelName={hostel.name}>
       <main className="staff-ops__main">
         <header className="staff-ops__page-head">
-          <p className="staff-kicker">Invite</p>
+          <p className="staff-kicker">Staff desk · Invite</p>
           <h1 className="staff-page-title">Get guests in under 30 seconds</h1>
           <p className="staff-lead">
             Show the QR or short link at reception, then hand a stay PIN. Pending

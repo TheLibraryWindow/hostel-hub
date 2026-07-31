@@ -71,15 +71,17 @@ export function StaffInvitePanel({
         </div>
         <div className="staff-invite__link-row">
           <code className="staff-invite__link">{inviteUrl}</code>
-          <CopyButton value={inviteUrl} label="Copy link" />
         </div>
-        <button
-          type="button"
-          className="staff-ops__ghost mt-4"
-          onClick={() => window.print()}
-        >
-          Print desk card
-        </button>
+        <div className="staff-ops__btn-row staff-invite__actions">
+          <CopyButton value={inviteUrl} label="Copy link" className="staff-ops__ghost" />
+          <button
+            type="button"
+            className="staff-ops__ghost"
+            onClick={() => window.print()}
+          >
+            Print desk card
+          </button>
+        </div>
       </section>
 
       <section className="staff-panel staff-invite__pins print-pin-card">
@@ -87,7 +89,7 @@ export function StaffInvitePanel({
         <h2 className="staff-title">{hostelName}</h2>
         <p className="staff-lead">
           Hand the pending PIN at arrival; authorise check-in on Guests to unlock
-          House / Out / People.
+          House / Info / Out / People.
         </p>
 
         <div className="staff-invite__pin-grid">

@@ -19,6 +19,7 @@ import type {
   Bed,
   Hostel,
   HostelEvent,
+  HouseInfoCard,
   MeetPost,
   Recommendation,
   Room,
@@ -80,6 +81,8 @@ export const hostels: Hostel[] = [
       "Building door uses the street keypad. Your dorm lock is the four-digit code — turn clockwise after entering.",
     entryNotes: "After 23:00 the courtyard gate locks; use the side keypad on Espíritu Santo.",
     atmosphere: ["social", "creative", "digital-nomad"],
+    /** Sales demo behaves as Pro so scouted deals appear on guest Out. */
+    subscriptionTier: "pro",
   },
 ];
 
@@ -151,8 +154,76 @@ export const announcements: Announcement[] = [
     priority: "normal",
     startsAt: isoDaysFromNow(0, 8),
     endsAt: isoDaysFromNow(0, 23),
-    actionLabel: "House info",
-    actionHref: "/guest",
+    actionLabel: "Kitchen guide",
+    actionHref: "/guest/info?card=info_kitchen",
+  },
+];
+
+/** Facility & rules cards for guest Info — staff can edit live in the demo store. */
+export const houseInfoCards: HouseInfoCard[] = [
+  {
+    id: "info_kitchen",
+    hostelId: "hst_garden_mad",
+    title: "Kitchen",
+    body: "Open 07:00 – 22:00. Label food with your name and check-out date. Wash up and wipe surfaces after cooking — the next guest shouldn’t inherit your pans. Gas hobs: light with the wall spark, never leave a flame unattended. Fridge space is shared; we clear unmarked items every Wednesday.",
+    iconId: "kitchen",
+    sortOrder: 10,
+  },
+  {
+    id: "info_courtyard",
+    hostelId: "hst_garden_mad",
+    title: "Courtyard",
+    body: "Our leafy common yard is for meeting, eating, and soft evenings. Smoking only at the ashtray corner. Keep music conversational after 22:00 — dorms face the courtyard. Daytime visitors are welcome; after 22:00, guests only. Stack chairs if you’ve pulled a long table together.",
+    iconId: "courtyard",
+    sortOrder: 20,
+  },
+  {
+    id: "info_cinema",
+    hostelId: "hst_garden_mad",
+    title: "Mini cinema",
+    body: "The lounge projector is free for guests — pick a film, dim the lights, share the sofas. Headphones preferred after 23:00; otherwise keep volume neighbour-friendly. Return remotes to the sideboard. If a hostel film night is booked, the calendar on the door wins.",
+    iconId: "cinema",
+    sortOrder: 30,
+  },
+  {
+    id: "info_laundry",
+    hostelId: "hst_garden_mad",
+    title: "Laundry",
+    body: "Washer and dryer in the basement. Tokens at reception (€4 wash, €3 dry). Last load starts by 21:00 so machines finish before quiet hours. Clear the machines promptly — leave wet kit and someone else’s day is ruined. Detergent sachets are at the shelf by the stairs.",
+    iconId: "laundry",
+    sortOrder: 40,
+  },
+  {
+    id: "info_quiet",
+    hostelId: "hst_garden_mad",
+    title: "Quiet hours & communal rules",
+    body: "Quiet hours 23:00 – 07:00 in dorms and corridors. No smoking indoors. Guests only after 22:00 in common areas. Lockers are free — bring a padlock or rent one at reception. Treat shared space like a home you share with strangers you’ll like tomorrow.",
+    iconId: "quiet",
+    sortOrder: 50,
+  },
+  {
+    id: "info_bathroom",
+    hostelId: "hst_garden_mad",
+    title: "Bathrooms",
+    body: "Shared bathrooms on each floor. Leave showers as you’d hope to find them — hang mats, bin waste, wipe the mirror if you’ve steamed it. Ground-floor accessible bathroom by the side gate. Hot water is plentiful; morning rush peaks 08:00 – 09:30.",
+    iconId: "bathroom",
+    sortOrder: 60,
+  },
+  {
+    id: "info_luggage",
+    hostelId: "hst_garden_mad",
+    title: "Luggage",
+    body: "Free luggage room beside reception before check-in and after check-out until 18:00. Tag bags with your name. Oversized boards and bikes: ask the desk — courtyard storage is limited. Don’t leave valuables in the luggage room; use your locker.",
+    iconId: "luggage",
+    sortOrder: 70,
+  },
+  {
+    id: "info_safety",
+    hostelId: "hst_garden_mad",
+    title: "Safety & evacuation",
+    body: "Alarm is a continuous bell. Leave belongings, use the nearest stairs (never the lift), and meet at Plaza de Dos de Mayo by the fountain. Reception takes a headcount. Emergency line: +34 900 000 112. Tell the desk if you need a lower bunk or step-free routes.",
+    iconId: "safety",
+    sortOrder: 80,
   },
 ];
 
@@ -180,6 +251,10 @@ export const events: HostelEvent[] = [
     spacesRemaining: 5,
     hostName: "Sofía · Activities",
     featured: true,
+    deal: {
+      kind: "house-deal",
+      offerLabel: "Set menu €12 · Garden guests only",
+    },
     latitude: HOSTEL_LAT,
     longitude: HOSTEL_LNG,
     attendeePreview: [
@@ -252,6 +327,11 @@ export const events: HostelEvent[] = [
     hostName: "Comedy Club Madrid",
     distanceLabel: "12 min walk",
     featured: true,
+    deal: {
+      kind: "scouted-night",
+      offerLabel: "€8 entry · hostel block held until 20:15",
+      isExample: true,
+    },
     latitude: 40.4212,
     longitude: -3.7068,
     attendeePreview: [{ firstName: "Sam" }, { firstName: "Inés" }],
@@ -284,7 +364,7 @@ export const events: HostelEvent[] = [
     hostelId: "hst_garden_mad",
     title: "Rioja & Ribera wine tasting",
     description:
-      "Four pours with a local sommelier, cheese boards, and no pretension. Learn what to ask for at any Madrid wine bar afterwards.",
+      "Four pours with a local sommelier, cheese boards, and no pretension. HostelHub negotiated a Garden rate — show your stay PIN at the door.",
     coverImageUrl:
       "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=1200&q=80",
     category: ["nearby", "food", "culture"],
@@ -299,6 +379,11 @@ export const events: HostelEvent[] = [
     hostName: "Elena · Bodega",
     distanceLabel: "6 min walk",
     featured: true,
+    deal: {
+      kind: "partner-offer",
+      offerLabel: "€22 tasting · €5 off walk-in with Garden PIN",
+      isExample: true,
+    },
     latitude: 40.4248,
     longitude: -3.7072,
     attendeePreview: [{ firstName: "Hugo" }, { firstName: "Claire" }],
@@ -420,7 +505,7 @@ export const events: HostelEvent[] = [
     hostelId: "hst_garden_mad",
     title: "Intimate flamenco night",
     description:
-      "A small tablao in Lavapiés — no tourist-bus seating. Hostel guests get a reserved corner and a shared jug of sangria.",
+      "A small tablao in Lavapiés — no tourist-bus seating. HostelHub scouted the night and held a Garden corner with shared sangria included.",
     coverImageUrl:
       "https://images.unsplash.com/photo-1504609813442-a8924e83f76e?auto=format&fit=crop&w=1200&q=80",
     category: ["nearby", "nightlife", "culture"],
@@ -434,6 +519,11 @@ export const events: HostelEvent[] = [
     spacesRemaining: 2,
     hostName: "Casa Flamenca",
     distanceLabel: "18 min metro",
+    deal: {
+      kind: "scouted-night",
+      offerLabel: "€25 reserved seats · usually €35 walk-in",
+      isExample: true,
+    },
     latitude: 40.4098,
     longitude: -3.7008,
     attendeePreview: [{ firstName: "Sofía" }, { firstName: "Mark" }],
@@ -456,6 +546,11 @@ export const recommendations: Recommendation[] = [
     hostelNote: "Reception favourite for first-night dinners.",
     featured: true,
     isPlaceholder: true,
+    deal: {
+      kind: "partner-offer",
+      offerLabel: "10% off upstairs plates with Garden stay PIN",
+      isExample: true,
+    },
     latitude: 40.4241,
     longitude: -3.7056,
   },

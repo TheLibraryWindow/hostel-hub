@@ -58,7 +58,7 @@ function SetupActions() {
   );
 
   return (
-    <div className="staff-setup__presets">
+    <div className="staff-ops__btn-row staff-setup__presets">
       <form action={blankAction}>
         <button
           type="submit"
@@ -91,14 +91,19 @@ function SetupActions() {
   );
 }
 
-export function StaffSetupForm({ hostel }: { hostel: Hostel }) {
+/** Identity only — name, place, description. Arrival fields live under Essentials. */
+export function StaffIdentityForm({ hostel }: { hostel: Hostel }) {
   const [state, action, pending] = useActionState(saveHostelProfile, initial);
 
   return (
     <div className="space-y-6">
       <SetupActions />
 
-      <form action={action} className="space-y-4" key={hostel.name + hostel.address}>
+      <form
+        action={action}
+        className="space-y-4"
+        key={hostel.name + hostel.address}
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field name="name" label="Hostel name" defaultValue={hostel.name} />
           <Field name="city" label="City" defaultValue={hostel.city} />
@@ -117,67 +122,6 @@ export function StaffSetupForm({ hostel }: { hostel: Hostel }) {
           multiline
         />
 
-        <h3 className="staff-title pt-2">Arrival essentials</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            name="wifiNetwork"
-            label="Wi‑Fi network"
-            defaultValue={hostel.wifiNetwork}
-          />
-          <Field
-            name="wifiPassword"
-            label="Wi‑Fi password"
-            defaultValue={hostel.wifiPassword}
-          />
-          <Field
-            name="checkInTime"
-            label="Check-in time"
-            defaultValue={hostel.checkInTime}
-          />
-          <Field
-            name="checkoutTime"
-            label="Check-out time"
-            defaultValue={hostel.checkoutTime}
-          />
-          <Field
-            name="receptionHours"
-            label="Reception hours"
-            defaultValue={hostel.receptionHours}
-          />
-          <Field
-            name="receptionPhone"
-            label="Reception phone"
-            defaultValue={hostel.receptionPhone}
-          />
-          <Field
-            name="buildingDoorCode"
-            label="Building door code"
-            defaultValue={hostel.buildingDoorCode ?? ""}
-          />
-          <Field
-            name="roomDoorCode"
-            label="Room / dorm code"
-            defaultValue={hostel.roomDoorCode ?? ""}
-          />
-        </div>
-        <Field
-          name="keyInstructions"
-          label="Key / entry instructions"
-          defaultValue={hostel.keyInstructions}
-          multiline
-        />
-        <Field
-          name="entryNotes"
-          label="Late arrival notes"
-          defaultValue={hostel.entryNotes}
-          multiline
-        />
-        <Field
-          name="emergencyContact"
-          label="Emergency contact"
-          defaultValue={hostel.emergencyContact}
-        />
-
         {state.error ? (
           <p className="type-body-sm text-error" role="alert">
             {state.error}
@@ -192,11 +136,16 @@ export function StaffSetupForm({ hostel }: { hostel: Hostel }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-full bg-accent-primary px-5 py-3 type-body-sm font-medium text-text-on-accent hover:bg-accent-primary-hover disabled:opacity-60"
+          className="staff-ops__primary disabled:opacity-60"
         >
-          {pending ? "Saving…" : "Save hostel profile"}
+          {pending ? "Saving…" : "Save profile"}
         </button>
       </form>
     </div>
   );
+}
+
+/** @deprecated Prefer StaffIdentityForm — kept for any leftover imports. */
+export function StaffSetupForm({ hostel }: { hostel: Hostel }) {
+  return <StaffIdentityForm hostel={hostel} />;
 }

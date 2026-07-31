@@ -4,10 +4,40 @@ import {
   recommendations,
 } from "@/data/demo/seed";
 import { getLiveAnnouncements, getLiveHostel } from "@/data/demo/staff-store";
-import type { GuestHomeModel, WeatherSnapshot } from "@/lib/types";
+import type {
+  GuestHomeModel,
+  OutDeal,
+  OutDealKind,
+  WeatherSnapshot,
+} from "@/lib/types";
+
+const DEAL_KIND_LABEL: Record<OutDealKind, string> = {
+  "house-deal": "House deal",
+  "scouted-night": "Scouted night",
+  "partner-offer": "Partner offer",
+};
+
+/** Guest-facing badge for a scouted / negotiated Out offer. */
+export function dealKindLabel(kind: OutDealKind): string {
+  return DEAL_KIND_LABEL[kind];
+}
+
+/** Primary + optional “Example deal” chip copy for honest demo labelling. */
+export function dealBadgeLabels(deal: OutDeal): string[] {
+  const labels = [dealKindLabel(deal.kind)];
+  if (deal.isExample) labels.push("Example deal");
+  return labels;
+}
 
 export const GUEST_SESSION_COOKIE = "hh_guest_stay";
 export const STAFF_SESSION_COOKIE = "hh_staff_hostel";
+
+/** Guest Info route; optional card id deep-links to a guide card. */
+export function guestInfoHref(cardId?: string | null): string {
+  const id = cardId?.trim();
+  if (!id) return "/guest/info";
+  return `/guest/info?card=${encodeURIComponent(id)}`;
+}
 
 export function greetingForHour(date = new Date()): string {
   const hour = date.getHours();

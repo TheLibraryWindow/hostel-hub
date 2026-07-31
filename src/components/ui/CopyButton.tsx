@@ -27,7 +27,10 @@ export function CopyButton({
     <button
       type="button"
       onClick={onCopy}
-      className={`shrink-0 rounded-full px-3 py-1.5 type-caption font-medium text-accent-primary transition-colors hover:bg-accent-primary-soft ${className}`}
+      className={
+        className ||
+        "shrink-0 rounded-full px-3 py-1.5 type-caption font-medium text-accent-primary transition-colors hover:bg-accent-primary-soft"
+      }
       aria-label={copied ? "Copied to clipboard" : `Copy ${label === "Copy" ? "value" : label.toLowerCase()}`}
     >
       {copied ? "Copied" : label}

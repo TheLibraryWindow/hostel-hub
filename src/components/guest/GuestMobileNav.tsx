@@ -7,11 +7,19 @@ const items = [
   {
     href: "/guest",
     label: "House",
+    chapter: "house",
     match: (p: string) => p === "/guest",
+  },
+  {
+    href: "/guest/info",
+    label: "Info",
+    chapter: "info",
+    match: (p: string) => p.startsWith("/guest/info"),
   },
   {
     href: "/guest/out",
     label: "Out",
+    chapter: "out",
     match: (p: string) =>
       p.startsWith("/guest/out") ||
       p.startsWith("/guest/explore") ||
@@ -20,57 +28,76 @@ const items = [
   {
     href: "/guest/meet",
     label: "People",
+    chapter: "people",
     match: (p: string) => p.startsWith("/guest/meet"),
   },
   {
     href: "/guest/you",
     label: "You",
+    chapter: "you",
     match: (p: string) => p.startsWith("/guest/you"),
   },
 ] as const;
 
-function NavIcon({ name, active }: { name: string; active: boolean }) {
-  const stroke = active ? "var(--accent-primary)" : "var(--text-muted)";
+type Chapter = (typeof items)[number]["chapter"];
+
+function NavIcon({ chapter }: { chapter: Chapter }) {
   const common = {
-    width: 22,
-    height: 22,
+    width: 24,
+    height: 24,
     viewBox: "0 0 24 24",
     fill: "none",
-    stroke,
-    strokeWidth: 1.7,
+    stroke: "currentColor",
+    strokeWidth: 2,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     "aria-hidden": true,
   };
 
-  switch (name) {
-    case "House":
+  switch (chapter) {
+    case "house":
       return (
         <svg {...common}>
-          <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z" />
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20h14V9.5" />
+          <path d="M9.5 20v-6.5h5V20" />
         </svg>
       );
-    case "Out":
+    case "info":
       return (
         <svg {...common}>
-          <circle cx="12" cy="12" r="8" />
-          <path d="m10.5 10.5 5-1.5-1.5 5-5 1.5 1.5-5Z" />
+          <path d="M6 4.5h9.5L18 7.5V19.5H6V4.5Z" />
+          <path d="M15 4.5V7.5h3" />
+          <path d="M9 11h6M9 14.5h4.5" />
         </svg>
       );
-    case "People":
+    case "out":
       return (
         <svg {...common}>
-          <path d="M8.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
-          <path d="M15.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
-          <path d="M3.5 19.5a5 5 0 0 1 10 0" />
-          <path d="M10.5 19.5a5 5 0 0 1 10 0" />
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" />
+          <path
+            d="m12 8 1.6 3.2L17 13l-3.4 1.2L12 17.5l-1.6-3.3L7 13l3.4-1.8L12 8Z"
+            fill="currentColor"
+            stroke="none"
+          />
         </svg>
       );
-    default:
+    case "people":
       return (
         <svg {...common}>
-          <circle cx="12" cy="9" r="3.5" />
-          <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
+          <circle cx="9" cy="8" r="3.1" />
+          <circle cx="16.5" cy="9" r="2.5" />
+          <path d="M3.2 19.5c.4-3.2 2.8-5 5.8-5s5.4 1.8 5.8 5" />
+          <path d="M13.2 19.5c.25-2.1 1.55-3.4 3.3-3.4 1.9 0 3.2 1.3 3.5 3.4" />
+        </svg>
+      );
+    case "you":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="10" r="3" />
+          <path d="M7.2 18.2a5.4 5.4 0 0 1 9.6 0" />
         </svg>
       );
   }
@@ -86,10 +113,13 @@ export function GuestMobileNav() {
       <li key={item.href}>
         <Link
           href={item.href}
+          data-chapter={item.chapter}
           className={`guest-nav__link${active ? " guest-nav__link--active" : ""}`}
           aria-current={active ? "page" : undefined}
         >
-          <NavIcon name={item.label} active={active} />
+          <span className="guest-nav__icon" aria-hidden>
+            <NavIcon chapter={item.chapter} />
+          </span>
           <span className="guest-nav__label">{item.label}</span>
         </Link>
       </li>

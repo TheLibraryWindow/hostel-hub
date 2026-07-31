@@ -12,10 +12,21 @@ export const metadata: Metadata = {
   title: "Out",
 };
 
+function parseLayer(raw: string | undefined): OutLayer {
+  if (raw === "places") return "places";
+  if (raw === "deals") return "deals";
+  return "happening";
+}
+
 export default async function GuestOutPage({
   searchParams,
 }: {
-  searchParams: Promise<{ layer?: string }>;
+  searchParams: Promise<{
+    layer?: string;
+    view?: string;
+    event?: string;
+    place?: string;
+  }>;
 }) {
   const stayId = await getGuestStayId();
   if (!stayId) redirect("/guest/access");
@@ -34,13 +45,22 @@ export default async function GuestOutPage({
   }
 
   const params = await searchParams;
-  const initialLayer: OutLayer =
-    params.layer === "happening" ? "happening" : "places";
+  const initialLayer = parseLayer(params.layer);
+  const initialView = params.view === "list" ? "list" : "map";
 
   const places = recommendations.filter(
     (r) => !r.hostelId || r.hostelId === hostel.id,
   );
   const hostelEvents = events.filter((e) => e.hostelId === hostel.id);
+
+  const initialEventId =
+    params.event && hostelEvents.some((e) => e.id === params.event)
+      ? params.event
+      : undefined;
+  const initialPlaceId =
+    params.place && places.some((p) => p.id === params.place)
+      ? params.place
+      : undefined;
 
   return (
     <GuestPageShell layout="map" hostelId={hostel.id}>
@@ -49,6 +69,9 @@ export default async function GuestOutPage({
         places={places}
         events={hostelEvents}
         initialLayer={initialLayer}
+        initialView={initialView}
+        initialEventId={initialEventId}
+        initialPlaceId={initialPlaceId}
       />
     </GuestPageShell>
   );

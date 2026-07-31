@@ -164,7 +164,7 @@ export function StaffGuestsByRoom({
           <h2 className="staff-title">Pending arrivals</h2>
           <p className="staff-lead">
             Guests who scanned or entered a PIN — authorise check-in to unlock
-            House, Out, and People.
+            House, Info, Out, and People.
           </p>
           <ul className="staff-pending__list mt-4">
             {pending.map((guest) => {

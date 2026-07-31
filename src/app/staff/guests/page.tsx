@@ -82,7 +82,7 @@ export default async function StaffGuestsPage() {
     <StaffPageShell hostelName={hostel.name}>
       <main className="staff-ops__main">
         <header className="staff-ops__page-head">
-          <p className="staff-kicker">Guests</p>
+          <p className="staff-kicker">Staff desk · Guests</p>
           <h1 className="staff-page-title">In-house roster</h1>
           <p className="staff-lead">
             Pending arrivals need a desk Check in before House / Out / People

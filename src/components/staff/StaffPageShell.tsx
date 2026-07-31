@@ -4,36 +4,29 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { DemoToolbar } from "@/components/demo/DemoToolbar";
+import { StaffMobileNav } from "@/components/staff/StaffMobileNav";
 import { clearStaffSession } from "@/lib/staff-actions";
+import { STAFF_ADMIN_NAV, STAFF_DESK_NAV } from "@/lib/staff-nav";
 
-const NAV = [
-  { href: "/staff", label: "Overview", match: (p: string) => p === "/staff" },
-  {
-    href: "/staff/setup",
-    label: "Setup",
-    match: (p: string) => p.startsWith("/staff/setup"),
-  },
-  {
-    href: "/staff/invite",
-    label: "Invite",
-    match: (p: string) => p.startsWith("/staff/invite"),
-  },
-  {
-    href: "/staff/guests",
-    label: "Guests",
-    match: (p: string) => p.startsWith("/staff/guests"),
-  },
-  {
-    href: "/staff/appearance",
-    label: "Guest app",
-    match: (p: string) => p.startsWith("/staff/appearance"),
-  },
-  {
-    href: "/staff/house",
-    label: "House",
-    match: (p: string) => p.startsWith("/staff/house"),
-  },
-] as const;
+function NavLink({
+  href,
+  label,
+  active,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`staff-ops__nav-link${active ? " staff-ops__nav-link--active" : ""}`}
+      aria-current={active ? "page" : undefined}
+    >
+      {label}
+    </Link>
+  );
+}
 
 export function StaffPageShell({
   children,
@@ -55,26 +48,36 @@ export function StaffPageShell({
             <div className="staff-ops__brand">
               <span className="staff-ops__mark" aria-hidden />
               <div>
-                <p className="staff-ops__product">HostelHub Staff</p>
+                <p className="staff-ops__product">Staff desk</p>
                 {hostelName ? (
                   <p className="staff-ops__hostel">{hostelName}</p>
                 ) : null}
               </div>
             </div>
             <nav className="staff-ops__nav" aria-label="Staff sections">
-              {NAV.map((item) => {
-                const active = item.match(pathname);
-                return (
-                  <Link
+              <div className="staff-ops__nav-group" aria-label="Staff desk">
+                {STAFF_DESK_NAV.map((item) => (
+                  <NavLink
                     key={item.href}
                     href={item.href}
-                    className={`staff-ops__nav-link${active ? " staff-ops__nav-link--active" : ""}`}
-                    aria-current={active ? "page" : undefined}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
+                    label={item.label}
+                    active={item.match(pathname)}
+                  />
+                ))}
+              </div>
+              <div
+                className="staff-ops__nav-group staff-ops__nav-group--admin"
+                aria-label="Admin"
+              >
+                {STAFF_ADMIN_NAV.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    href={item.href}
+                    label={item.label}
+                    active={item.match(pathname)}
+                  />
+                ))}
+              </div>
             </nav>
             <div className="staff-ops__actions">
               <Link href="/guest" className="staff-ops__ghost">
@@ -89,7 +92,10 @@ export function StaffPageShell({
           </div>
         </header>
       ) : null}
-      <div className="staff-ops__body">{children}</div>
+      <div className={`staff-ops__body${showNav ? " pb-staff-nav" : ""}`}>
+        {children}
+      </div>
+      {showNav ? <StaffMobileNav /> : null}
     </div>
   );
 }
