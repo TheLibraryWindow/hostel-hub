@@ -4,5 +4,9 @@ export const DEMO_HOSTEL_CODE = "GARDEN-MAD";
 export const DEMO_STAY_PIN = "482916";
 /** River — pending arrival until staff check-in unlocks the full guest app. */
 export const DEMO_PENDING_PIN = "391047";
-/** Reception / staff demo PIN (same hostel code). */
+/** Owner — full desk + Admin (legacy demo PIN). */
 export const DEMO_STAFF_PIN = "719300";
+/** Reception — desk + House ops, no Admin. */
+export const DEMO_STAFF_RECEPTION_PIN = "719301";
+/** Housekeeping — bed turns, faults, lost & found only. */
+export const DEMO_STAFF_HOUSEKEEPING_PIN = "719302";

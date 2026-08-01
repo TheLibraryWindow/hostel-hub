@@ -30,7 +30,8 @@ import {
   hasHouseFloorModules,
   resolveHouseOpsModules,
 } from "@/lib/house-ops-modules";
-import { getStaffHostelId } from "@/lib/staff-actions";
+import { getStaffSession } from "@/lib/staff-actions";
+import { hasStaffCapability } from "@/lib/staff-roles";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -38,25 +39,42 @@ export const metadata: Metadata = {
 };
 
 export default async function StaffHousePage() {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) redirect("/staff/access");
-  const hostel = getStaffHostel(hostelId);
+  const session = await getStaffSession();
+  if (!session) redirect("/staff/access");
+  const hostel = getStaffHostel(session.hostelId);
   if (!hostel) redirect("/staff/access");
 
   const modules = resolveHouseOpsModules(hostel);
-  const showHouseNav = hasHouseFloorModules(modules);
+  const showFaults =
+    modules.faultTickets && hasStaffCapability(session.role, "faultTickets");
+  const showTurns =
+    modules.bedTurns && hasStaffCapability(session.role, "bedTurns");
+  const showLostFound =
+    modules.lostFound && hasStaffCapability(session.role, "lostFound");
+  const showRequests =
+    modules.guestRequests && hasStaffCapability(session.role, "guestRequests");
+  const showIncidents =
+    modules.incidentReports &&
+    hasStaffCapability(session.role, "incidentReports");
+  const showDailyClose =
+    modules.dailyClose && hasStaffCapability(session.role, "dailyClose");
+  const showHouseNav =
+    hasHouseFloorModules(modules) &&
+    (showFaults ||
+      showTurns ||
+      showLostFound ||
+      showRequests ||
+      showIncidents ||
+      showDailyClose);
+  const canAdmin = hasStaffCapability(session.role, "admin");
 
-  const tickets = modules.faultTickets ? listFaultTickets(hostel.id) : [];
-  const turns = modules.bedTurns ? listBedTurns(hostel.id) : [];
-  const lostFound = modules.lostFound ? listLostFoundItems(hostel.id) : [];
-  const requests = modules.guestRequests ? listGuestRequests(hostel.id) : [];
-  const incidents = modules.incidentReports
-    ? listIncidentReports(hostel.id)
-    : [];
-  const closeDraft = modules.dailyClose
-    ? buildDailyCloseDraft(hostel.id)
-    : null;
-  const closeSnapshots = modules.dailyClose
+  const tickets = showFaults ? listFaultTickets(hostel.id) : [];
+  const turns = showTurns ? listBedTurns(hostel.id) : [];
+  const lostFound = showLostFound ? listLostFoundItems(hostel.id) : [];
+  const requests = showRequests ? listGuestRequests(hostel.id) : [];
+  const incidents = showIncidents ? listIncidentReports(hostel.id) : [];
+  const closeDraft = showDailyClose ? buildDailyCloseDraft(hostel.id) : null;
+  const closeSnapshots = showDailyClose
     ? listDailyCloseSnapshots(hostel.id)
     : [];
   const counts = countOpenHouseOps(hostel.id, modules);
@@ -91,22 +109,26 @@ export default async function StaffHousePage() {
   );
 
   const metricBits: string[] = [];
-  if (modules.faultTickets) metricBits.push(`${counts.openFaults} faults`);
-  if (modules.bedTurns) metricBits.push(`${counts.dirtyOrCleaning} turns`);
-  if (modules.lostFound) metricBits.push(`${counts.foundItems} found`);
-  if (modules.guestRequests) {
+  if (showFaults) metricBits.push(`${counts.openFaults} faults`);
+  if (showTurns) metricBits.push(`${counts.dirtyOrCleaning} turns`);
+  if (showLostFound) metricBits.push(`${counts.foundItems} found`);
+  if (showRequests) {
     metricBits.push(
       modules.guestRequestApproval
         ? `${counts.pendingApprovals} pending`
         : `${counts.openRequests} requests`,
     );
   }
-  if (modules.incidentReports) {
+  if (showIncidents) {
     metricBits.push(`${counts.openIncidents} incidents`);
   }
 
   return (
-    <StaffPageShell hostelName={hostel.name} showHouseNav={showHouseNav}>
+    <StaffPageShell
+      hostelName={hostel.name}
+      showHouseNav={showHouseNav}
+      staffRole={session.role}
+    >
       <main className="staff-ops__main">
         <header className="staff-ops__page-head staff-desk__home-head">
           <p className="staff-kicker">Staff desk · House</p>
@@ -114,18 +136,24 @@ export default async function StaffHousePage() {
             as="h1"
             titleClassName="staff-page-title"
             title="House ops"
-            info="Day-to-day house work for the modules this hostel has enabled. Turn panels on or off under Admin → House ops."
+            info="Day-to-day house work for the modules this hostel has enabled — filtered to what your staff role can run."
           />
           <nav className="staff-ops__btn-row staff-desk__jumps" aria-label="Quick links">
-            <Link href="/staff" className="staff-ops__ghost">
-              Back to desk
-            </Link>
-            <Link href="/staff/admin/modules" className="staff-ops__ghost">
-              Modules
-            </Link>
-            <Link href="/staff/guests" className="staff-ops__ghost">
-              Roster
-            </Link>
+            {hasStaffCapability(session.role, "roster") ? (
+              <Link href="/staff" className="staff-ops__ghost">
+                Back to desk
+              </Link>
+            ) : null}
+            {canAdmin ? (
+              <Link href="/staff/admin/modules" className="staff-ops__ghost">
+                Modules
+              </Link>
+            ) : null}
+            {hasStaffCapability(session.role, "roster") ? (
+              <Link href="/staff/guests" className="staff-ops__ghost">
+                Roster
+              </Link>
+            ) : null}
           </nav>
         </header>
 
@@ -134,43 +162,45 @@ export default async function StaffHousePage() {
             <StaffHeadingWithInfo
               id="house-empty"
               title="No House modules on"
-              info="This hostel has turned off fault tickets, bed turns, lost & found, guest requests, incidents, and daily close."
+              info="This hostel has turned off fault tickets, bed turns, lost & found, guest requests, incidents, and daily close — or your role can’t open them."
             />
             <p className="mt-3 type-body-sm text-text-secondary">
               Enable the queues you use under Admin — staff only see what this
               house needs.
             </p>
-            <div className="staff-panel__footer">
-              <Link href="/staff/admin/modules" className="staff-ops__primary">
-                Open House ops modules
-              </Link>
-            </div>
+            {canAdmin ? (
+              <div className="staff-panel__footer">
+                <Link href="/staff/admin/modules" className="staff-ops__primary">
+                  Open House ops modules
+                </Link>
+              </div>
+            ) : null}
           </section>
         ) : (
           <>
             <section className="staff-desk__metrics" aria-label="House at a glance">
-              {modules.faultTickets ? (
+              {showFaults ? (
                 <div className="staff-desk__metric staff-desk__metric--attention">
                   <p className="staff-kicker">Faults</p>
                   <p className="staff-desk__metric-value">{openFaults}</p>
                   <p className="type-caption">Open or in progress</p>
                 </div>
               ) : null}
-              {modules.bedTurns ? (
+              {showTurns ? (
                 <div className="staff-desk__metric">
                   <p className="staff-kicker">Turns</p>
                   <p className="staff-desk__metric-value">{activeTurns}</p>
                   <p className="type-caption">Dirty or cleaning</p>
                 </div>
               ) : null}
-              {modules.lostFound ? (
+              {showLostFound ? (
                 <div className="staff-desk__metric">
                   <p className="staff-kicker">Lost &amp; found</p>
                   <p className="staff-desk__metric-value">{foundItems}</p>
                   <p className="type-caption">Waiting to be claimed</p>
                 </div>
               ) : null}
-              {modules.guestRequests ? (
+              {showRequests ? (
                 <div className="staff-desk__metric">
                   <p className="staff-kicker">
                     {modules.guestRequestApproval ? "Pending" : "Requests"}
@@ -187,14 +217,14 @@ export default async function StaffHousePage() {
                   </p>
                 </div>
               ) : null}
-              {modules.incidentReports ? (
+              {showIncidents ? (
                 <div className="staff-desk__metric">
                   <p className="staff-kicker">Incidents</p>
                   <p className="staff-desk__metric-value">{openIncidents}</p>
                   <p className="type-caption">Open or reviewed</p>
                 </div>
               ) : null}
-              {modules.dailyClose ? (
+              {showDailyClose ? (
                 <div className="staff-desk__metric">
                   <p className="staff-kicker">Day close</p>
                   <p className="staff-desk__metric-value">
@@ -225,7 +255,7 @@ export default async function StaffHousePage() {
               </div>
 
               <div className="staff-desk staff-desk--house">
-                {modules.faultTickets ? (
+                {showFaults ? (
                   <section
                     className="staff-panel staff-desk__house-faults"
                     aria-labelledby="house-faults"
@@ -248,7 +278,7 @@ export default async function StaffHousePage() {
                   </section>
                 ) : null}
 
-                {modules.bedTurns ? (
+                {showTurns ? (
                   <section
                     className="staff-panel staff-desk__house-turns"
                     aria-labelledby="house-turns"
@@ -271,7 +301,7 @@ export default async function StaffHousePage() {
                   </section>
                 ) : null}
 
-                {modules.lostFound ? (
+                {showLostFound ? (
                   <section className="staff-panel" aria-labelledby="house-lost">
                     <div className="staff-panel__head">
                       <StaffHeadingWithInfo
@@ -291,7 +321,7 @@ export default async function StaffHousePage() {
                   </section>
                 ) : null}
 
-                {modules.guestRequests ? (
+                {showRequests ? (
                   <section className="staff-panel" aria-labelledby="house-requests">
                     <div className="staff-panel__head">
                       <StaffHeadingWithInfo
@@ -324,7 +354,7 @@ export default async function StaffHousePage() {
                   </section>
                 ) : null}
 
-                {modules.incidentReports ? (
+                {showIncidents ? (
                   <section
                     className="staff-panel"
                     aria-labelledby="house-incidents"
@@ -349,7 +379,7 @@ export default async function StaffHousePage() {
                   </section>
                 ) : null}
 
-                {modules.dailyClose && closeDraft ? (
+                {showDailyClose && closeDraft ? (
                   <section
                     className="staff-panel"
                     aria-labelledby="house-daily-close"

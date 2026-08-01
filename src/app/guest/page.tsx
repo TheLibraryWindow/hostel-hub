@@ -11,7 +11,8 @@ import { PreCheckInTrip } from "@/components/guest/PreCheckInTrip";
 import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
 import { isStayUnlocked } from "@/data/demo/stay-store";
-import { buildGuestHome, formatStayDate, nightsRemaining } from "@/lib/guest";
+import { formatStayDate, nightsRemaining } from "@/lib/guest";
+import { buildGuestHome } from "@/lib/guest-home";
 import {
   isGuestReportingEnabled,
   isGuestRequestSubmitEnabled,

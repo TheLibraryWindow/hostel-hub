@@ -8,7 +8,8 @@ import {
 } from "@/data/demo/guest-photo-store";
 import {
   authoriseGuestCheckIn,
-  resetPendingArrival,
+  checkoutStaffStay,
+  revokeStaffStay,
   type StaffFormState,
 } from "@/lib/staff-actions";
 
@@ -71,17 +72,45 @@ function CheckInButton({ stayId }: { stayId: string }) {
   );
 }
 
-function ResetPendingButton({ stayId }: { stayId: string }) {
+function CheckoutStayButton({ stayId }: { stayId: string }) {
   const [state, action, pending] = useActionState(
-    resetPendingArrival,
+    checkoutStaffStay,
+    checkInInitial,
+  );
+  return (
+    <form action={action} className="staff-bed-row__actions">
+      <input type="hidden" name="stayId" value={stayId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="staff-ops__primary staff-bed-row__checkin"
+      >
+        {pending ? "Checking out…" : "Check out"}
+      </button>
+      {state.error ? (
+        <span className="type-caption text-error">{state.error}</span>
+      ) : null}
+      {state.success ? (
+        <span className="type-caption text-success">{state.success}</span>
+      ) : null}
+    </form>
+  );
+}
+
+function RevokeStayButton({ stayId }: { stayId: string }) {
+  const [state, action, pending] = useActionState(
+    revokeStaffStay,
     checkInInitial,
   );
   return (
     <form action={action}>
       <input type="hidden" name="stayId" value={stayId} />
       <button type="submit" disabled={pending} className="staff-ops__ghost">
-        {pending ? "Resetting…" : "Reset to pending"}
+        {pending ? "Revoking…" : "Revoke PIN"}
       </button>
+      {state.error ? (
+        <span className="type-caption text-error">{state.error}</span>
+      ) : null}
       {state.success ? (
         <span className="type-caption text-success">{state.success}</span>
       ) : null}
@@ -92,12 +121,9 @@ function ResetPendingButton({ stayId }: { stayId: string }) {
 export function StaffGuestsByRoom({
   guests,
   beds,
-  pendingStayId,
 }: {
   guests: StaffGuestRow[];
   beds: StaffBedInventory[];
-  /** Demo stay that can be reset to pending for replaying the desk story. */
-  pendingStayId?: string;
 }) {
   const rooms = useMemo(() => {
     const guestByBed = new Map(guests.map((g) => [g.bedId, g]));
@@ -163,8 +189,8 @@ export function StaffGuestsByRoom({
         <section className="staff-pending mb-6">
           <h2 className="staff-title">Pending arrivals</h2>
           <p className="staff-lead">
-            Guests who scanned or entered a PIN — authorise check-in to unlock
-            House, Info, Out, and People.
+            These belong on Arrivals — check in there to unlock House, Out, and
+            People. Shown here only if still linked to a bed.
           </p>
           <ul className="staff-pending__list mt-4">
             {pending.map((guest) => {
@@ -192,28 +218,17 @@ export function StaffGuestsByRoom({
                     </p>
                   </div>
                   <CheckInButton stayId={guest.stayId} />
+                  <RevokeStayButton stayId={guest.stayId} />
                 </li>
               );
             })}
           </ul>
         </section>
-      ) : pendingStayId ? (
-        <section className="staff-pending mb-6">
-          <h2 className="staff-title">Desk story replay</h2>
-          <p className="staff-lead">
-            No pending arrivals. Reset River to pending to demo check-in unlock
-            again.
-          </p>
-          <div className="mt-3">
-            <ResetPendingButton stayId={pendingStayId} />
-          </div>
-        </section>
       ) : null}
 
       <div className="staff-room-list__meta">
         <p>
-          <strong>{checkedIn.length}</strong> checked in ·{" "}
-          <strong>{pending.length}</strong> pending ·{" "}
+          <strong>{checkedIn.length}</strong> in house ·{" "}
           <strong>{beds.length}</strong> beds ·{" "}
           <strong>{vacantCount}</strong> vacant ·{" "}
           <strong>{rooms.length}</strong> rooms
@@ -315,8 +330,16 @@ export function StaffGuestsByRoom({
                         <span className="staff-bed-row__badge">No photo</span>
                       ) : null}
                       {isPending ? (
-                        <CheckInButton stayId={guest.stayId} />
-                      ) : null}
+                        <>
+                          <CheckInButton stayId={guest.stayId} />
+                          <RevokeStayButton stayId={guest.stayId} />
+                        </>
+                      ) : (
+                        <>
+                          <CheckoutStayButton stayId={guest.stayId} />
+                          <RevokeStayButton stayId={guest.stayId} />
+                        </>
+                      )}
                     </li>
                   );
                 })}

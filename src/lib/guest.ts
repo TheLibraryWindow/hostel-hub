@@ -1,15 +1,4 @@
-import {
-  events,
-  getStayBundle,
-  recommendations,
-} from "@/data/demo/seed";
-import { getLiveAnnouncements, getLiveHostel } from "@/data/demo/staff-store";
-import type {
-  GuestHomeModel,
-  OutDeal,
-  OutDealKind,
-  WeatherSnapshot,
-} from "@/lib/types";
+import type { OutDeal, OutDealKind } from "@/lib/types";
 
 const DEAL_KIND_LABEL: Record<OutDealKind, string> = {
   "house-deal": "House deal",
@@ -30,6 +19,7 @@ export function dealBadgeLabels(deal: OutDeal): string[] {
 }
 
 export const GUEST_SESSION_COOKIE = "hh_guest_stay";
+/** Cookie value: `hostelId` (legacy → owner) or `hostelId|role`. */
 export const STAFF_SESSION_COOKIE = "hh_staff_hostel";
 
 /** Guest Info route; optional card id deep-links to a guide card. */
@@ -136,48 +126,3 @@ export function isThisWeekend(iso: string, now = new Date()): boolean {
   return eventDate >= friday && eventDate <= sundayEnd;
 }
 
-export function demoWeather(): WeatherSnapshot {
-  return {
-    label: "Madrid",
-    temperatureC: 28,
-    condition: "Clear and warm",
-    isDemo: true,
-  };
-}
-
-export function buildGuestHome(stayId: string): GuestHomeModel | null {
-  const bundle = getStayBundle(stayId);
-  if (!bundle) return null;
-
-  const { stay, traveller, room, bed } = bundle;
-  const hostel = getLiveHostel(stay.hostelId) ?? bundle.hostel;
-  const now = new Date();
-
-  const announcement = getLiveAnnouncements(hostel.id, now)[0] ?? null;
-
-  const nextEvent =
-    events
-      .filter((e) => e.hostelId === hostel.id && new Date(e.startsAt) >= now)
-      .sort(
-        (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
-      )[0] ?? null;
-
-  const featuredRecommendation =
-    recommendations.find((r) => r.hostelId === hostel.id && r.featured) ??
-    recommendations.find((r) => r.hostelId === hostel.id) ??
-    null;
-
-  return {
-    stay,
-    traveller,
-    hostel,
-    room,
-    bed,
-    announcement,
-    nextEvent,
-    featuredRecommendation,
-    weather: demoWeather(),
-    nightsRemaining: nightsRemaining(stay.checkOut),
-    greeting: greetingForHour(),
-  };
-}

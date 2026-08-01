@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   StaffGuestsByRoom,
   type StaffBedInventory,
@@ -11,13 +12,10 @@ import {
   rooms as allRooms,
 } from "@/data/demo/seed";
 import { getStaffHostel } from "@/data/demo/staff-store";
-import {
-  getActiveStaysLive,
-  getPendingStaysLive,
-  listLiveStaysForHostel,
-} from "@/data/demo/stay-store";
+import { getActiveStaysLive } from "@/data/demo/stay-store";
 import { hasHouseFloorModules, resolveHouseOpsModules } from "@/lib/house-ops-modules";
-import { getStaffHostelId } from "@/lib/staff-actions";
+import { getStaffSession } from "@/lib/staff-actions";
+import { hasStaffCapability, staffHomePath } from "@/lib/staff-roles";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -25,9 +23,12 @@ export const metadata: Metadata = {
 };
 
 export default async function StaffGuestsPage() {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) redirect("/staff/access");
-  const hostel = getStaffHostel(hostelId);
+  const session = await getStaffSession();
+  if (!session) redirect("/staff/access");
+  if (!hasStaffCapability(session.role, "roster")) {
+    redirect(staffHomePath(session.role));
+  }
+  const hostel = getStaffHostel(session.hostelId);
   if (!hostel) redirect("/staff/access");
 
   const showHouseNav = hasHouseFloorModules(resolveHouseOpsModules(hostel));
@@ -36,15 +37,7 @@ export default async function StaffGuestsPage() {
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const hostelBeds = allBeds.filter((b) => roomIds.has(b.roomId));
 
-  const rosterStays = [
-    ...getPendingStaysLive(hostel.id),
-    ...getActiveStaysLive(hostel.id),
-  ];
-  // Dedupe if a stay somehow appears in both
-  const seen = new Set<string>();
-  const guests = rosterStays.flatMap((stay): StaffGuestRow[] => {
-    if (seen.has(stay.id)) return [];
-    seen.add(stay.id);
+  const guests = getActiveStaysLive(hostel.id).flatMap((stay): StaffGuestRow[] => {
     const traveller = getTravellerById(stay.travellerId);
     const room = hostelRooms.find((r) => r.id === stay.roomId);
     const bed = hostelBeds.find((b) => b.id === stay.bedId);
@@ -77,27 +70,27 @@ export default async function StaffGuestsPage() {
     };
   });
 
-  const riverStay = listLiveStaysForHostel(hostel.id).find(
-    (s) => s.travellerId === "trv_river",
-  );
-
   return (
-    <StaffPageShell hostelName={hostel.name} showHouseNav={showHouseNav}>
+    <StaffPageShell
+      hostelName={hostel.name}
+      showHouseNav={showHouseNav}
+      staffRole={session.role}
+    >
       <main className="staff-ops__main">
         <header className="staff-ops__page-head">
           <p className="staff-kicker">Staff desk · Guests</p>
           <h1 className="staff-page-title">In-house roster</h1>
           <p className="staff-lead">
-            Pending arrivals need a desk Check in before House / Out / People
-            unlock. Photos sync from guest You uploads.
+            People already checked in, by room. Check out frees the bed for the
+            next booking on{" "}
+            <Link href="/staff/arrivals" className="underline">
+              Arrivals
+            </Link>
+            . Pending arrivals also live there.
           </p>
         </header>
         <div className="staff-panel">
-          <StaffGuestsByRoom
-            guests={guests}
-            beds={beds}
-            pendingStayId={riverStay?.id}
-          />
+          <StaffGuestsByRoom guests={guests} beds={beds} />
         </div>
       </main>
     </StaffPageShell>

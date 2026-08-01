@@ -135,6 +135,43 @@ export interface Stay {
   accessExpiresAt: string;
 }
 
+/** Provider-neutral booking — lands on Arrivals before a bed is assigned. */
+export type ReservationSource =
+  | "mock_booking"
+  | "mock_airbnb"
+  | "manual"
+  | "walk_in";
+
+export type ReservationStatus =
+  | "expected"
+  | "assigned"
+  | "checked_in"
+  | "cancelled";
+
+export interface Reservation {
+  id: string;
+  hostelId: string;
+  /** Guest first name (party lead). */
+  guestName: string;
+  guestCount: number;
+  arrivalAt: string;
+  departureAt: string;
+  /** Requested room type label from OTA, e.g. "6-bed mixed dorm". */
+  roomTypeLabel: string;
+  source: ReservationSource;
+  /** External booking ref when imported (simulation or future live sync). */
+  externalId: string | null;
+  status: ReservationStatus;
+  roomId?: string;
+  bedId?: string;
+  stayId?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Honest demo labelling for mock OTA imports. */
+  isSimulation?: boolean;
+}
+
 export interface Announcement {
   id: string;
   hostelId: string;

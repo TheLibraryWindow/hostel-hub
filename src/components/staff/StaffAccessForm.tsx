@@ -6,29 +6,74 @@ import {
   authenticateStaff,
   type StaffAccessState,
 } from "@/lib/staff-actions";
-import { DEMO_HOSTEL_CODE, DEMO_STAFF_PIN } from "@/data/demo/credentials";
+import {
+  DEMO_HOSTEL_CODE,
+  DEMO_STAFF_HOUSEKEEPING_PIN,
+  DEMO_STAFF_PIN,
+  DEMO_STAFF_RECEPTION_PIN,
+} from "@/data/demo/credentials";
+import { STAFF_ROLE_META, type StaffRole } from "@/lib/staff-roles";
 
 const initial: StaffAccessState = {};
+
+const ROLE_PINS: { role: StaffRole; pin: string }[] = [
+  { role: "owner", pin: DEMO_STAFF_PIN },
+  { role: "reception", pin: DEMO_STAFF_RECEPTION_PIN },
+  { role: "housekeeping", pin: DEMO_STAFF_HOUSEKEEPING_PIN },
+];
+
+function RoleDemoButton({
+  role,
+  pin,
+  pending,
+  action,
+}: {
+  role: StaffRole;
+  pin: string;
+  pending: boolean;
+  action: (payload: FormData) => void;
+}) {
+  const meta = STAFF_ROLE_META[role];
+  return (
+    <form action={action}>
+      <input type="hidden" name="hostelCode" value={DEMO_HOSTEL_CODE} />
+      <input type="hidden" name="pin" value={pin} />
+      <button
+        type="submit"
+        disabled={pending}
+        className={
+          role === "owner"
+            ? "staff-ops__primary staff-ops__primary--block staff-ops__primary--lg disabled:opacity-60"
+            : "staff-ops__ghost staff-ops__ghost--block staff-ops__ghost--lg disabled:opacity-60"
+        }
+      >
+        {pending ? "Opening…" : `Open as ${meta.label}`}
+      </button>
+      <p className="mt-2 text-center type-caption text-text-muted">{meta.blurb}</p>
+    </form>
+  );
+}
 
 export function StaffAccessForm() {
   const [state, action, pending] = useActionState(authenticateStaff, initial);
 
   return (
     <div className="mt-8 space-y-6">
-      <form action={action}>
-        <input type="hidden" name="hostelCode" value={DEMO_HOSTEL_CODE} />
-        <input type="hidden" name="pin" value={DEMO_STAFF_PIN} />
-        <button
-          type="submit"
-          disabled={pending}
-          className="staff-ops__primary staff-ops__primary--block staff-ops__primary--lg disabled:opacity-60"
-        >
-          {pending ? "Opening reception…" : "Open the reception demo"}
-        </button>
-        <p className="mt-2 text-center type-caption text-text-muted">
-          The Garden Hostel · demo staff PIN
+      <div className="space-y-4">
+        <p className="type-label text-text-secondary">Demo staff roles</p>
+        {ROLE_PINS.map(({ role, pin }) => (
+          <RoleDemoButton
+            key={role}
+            role={role}
+            pin={pin}
+            pending={pending}
+            action={action}
+          />
+        ))}
+        <p className="text-center type-caption text-text-muted">
+          The Garden Hostel · pick a role to see the desk shift
         </p>
-      </form>
+      </div>
 
       <form action={action} className="space-y-5">
         <div className="guest-access__divider" role="separator">
@@ -46,6 +91,18 @@ export function StaffAccessForm() {
             ·
           </span>
           <code className="guest-access__demo-code">{DEMO_STAFF_PIN}</code>
+          <span className="guest-access__demo-sep" aria-hidden>
+            /
+          </span>
+          <code className="guest-access__demo-code">
+            {DEMO_STAFF_RECEPTION_PIN}
+          </code>
+          <span className="guest-access__demo-sep" aria-hidden>
+            /
+          </span>
+          <code className="guest-access__demo-code">
+            {DEMO_STAFF_HOUSEKEEPING_PIN}
+          </code>
         </div>
 
         <div>
@@ -76,7 +133,8 @@ export function StaffAccessForm() {
             required
           />
           <p className="mt-2 type-caption">
-            Demo reception access only — not a production staff login.
+            Owner {DEMO_STAFF_PIN} · Reception {DEMO_STAFF_RECEPTION_PIN} ·
+            Housekeeping {DEMO_STAFF_HOUSEKEEPING_PIN} — demo only.
           </p>
         </div>
 

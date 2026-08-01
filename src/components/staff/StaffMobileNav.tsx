@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { STAFF_NAV, type StaffNavId } from "@/lib/staff-nav";
+import {
+  staffNavVisibility,
+  type StaffRole,
+} from "@/lib/staff-roles";
 
 function NavIcon({ id }: { id: StaffNavId }) {
   const common = {
@@ -35,6 +39,14 @@ function NavIcon({ id }: { id: StaffNavId }) {
           <path d="M10 19v-5h4v5" />
         </svg>
       );
+    case "arrivals":
+      return (
+        <svg {...common}>
+          <path d="M4 19h16" />
+          <path d="M7 19V9l5-4 5 4v10" />
+          <path d="M10 19v-5h4v5" />
+        </svg>
+      );
     case "invite":
       return (
         <svg {...common}>
@@ -51,6 +63,13 @@ function NavIcon({ id }: { id: StaffNavId }) {
           <path d="M13.4 19c.2-1.9 1.4-3.1 3-3.1 1.7 0 2.9 1.2 3.2 3.1" />
         </svg>
       );
+    case "events":
+      return (
+        <svg {...common}>
+          <rect x="4" y="5" width="16" height="15" rx="2" />
+          <path d="M8 3v4M16 3v4M4 10h16" />
+        </svg>
+      );
     case "admin":
       return (
         <svg {...common}>
@@ -64,13 +83,23 @@ function NavIcon({ id }: { id: StaffNavId }) {
 /** Bottom dock on phone / phone-preview; desktop keeps the top nav in StaffPageShell. */
 export function StaffMobileNav({
   showHouseNav = true,
+  staffRole = "owner",
 }: {
   showHouseNav?: boolean;
+  staffRole?: StaffRole;
 }) {
   const pathname = usePathname();
-  const items = showHouseNav
-    ? STAFF_NAV
-    : STAFF_NAV.filter((item) => item.id !== "house");
+  const vis = staffNavVisibility(staffRole);
+  const items = STAFF_NAV.filter((item) => {
+    if (item.id === "overview") return vis.desk;
+    if (item.id === "arrivals") return vis.arrivals;
+    if (item.id === "house") return showHouseNav && vis.house;
+    if (item.id === "invite") return vis.invite;
+    if (item.id === "guests") return vis.guests;
+    if (item.id === "events") return vis.events;
+    if (item.id === "admin") return vis.admin;
+    return true;
+  });
 
   return (
     <nav

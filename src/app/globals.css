@@ -2957,6 +2957,11 @@ html.demo-view-phone .staff-nav--dock {
   color: var(--staff-muted);
 }
 
+.staff-ops__role {
+  margin: 0.15rem 0 0;
+  color: var(--staff-muted);
+}
+
 .staff-ops__nav {
   /* Hidden on phone / narrow shell; shown via @container below */
   display: none;
@@ -3272,6 +3277,16 @@ html.demo-view-phone .staff-nav--dock {
   background: var(--staff-surface);
   border: 1px solid var(--staff-border);
   border-radius: var(--staff-radius);
+}
+
+.staff-desk__metric-link {
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.staff-desk__metric-link:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--border-subtle));
 }
 
 .staff-desk__metric--attention {
@@ -3705,6 +3720,65 @@ html.demo-view-phone .staff-nav--dock {
   border-color: color-mix(in srgb, var(--text-inverse) 65%, transparent);
 }
 
+.staff-arrivals__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.staff-arrivals__import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.staff-arrivals__lanes {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 960px) {
+  .staff-arrivals__lanes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.staff-arrivals__card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 80%, transparent);
+}
+
+.staff-arrivals__card:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.staff-arrivals__card--row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.staff-arrivals__assign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.staff-arrivals__bed-select {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.staff-field--wide {
+  grid-column: 1 / -1;
+}
+
 .staff-panel-grid {
   display: grid;
   gap: 1rem;
@@ -3967,6 +4041,42 @@ html.demo-view-phone .staff-nav--dock {
   border-radius: 0.65rem;
   padding: 0.65rem 0.75rem;
   background: #f8fafc;
+}
+
+.staff-input,
+.staff-field select,
+.staff-field textarea,
+.staff-field input[type="date"],
+.staff-field input[type="datetime-local"],
+.staff-field input[type="number"],
+.staff-field input[type="email"],
+.staff-field input[type="password"] {
+  width: 100%;
+  border: 1px solid var(--staff-border);
+  border-radius: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  background: #f8fafc;
+  color: var(--staff-ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.staff-field textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.staff-event-row {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--staff-border);
+}
+
+.staff-event-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .staff-field--toggle {

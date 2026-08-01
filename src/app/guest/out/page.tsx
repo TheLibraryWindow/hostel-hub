@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { GuestChapterLocked } from "@/components/guest/GuestChapterLocked";
 import { OutExperience, type OutLayer } from "@/components/guest/OutExperience";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
-import { events, getStayBundle, recommendations } from "@/data/demo/seed";
+import { getStayBundle, recommendations } from "@/data/demo/seed";
+import { listEventsForHostel } from "@/data/demo/event-store";
 import { getLiveHostel } from "@/data/demo/staff-store";
 import { isStayUnlocked } from "@/data/demo/stay-store";
 import { getGuestStayId } from "@/lib/guest-actions";
@@ -51,7 +52,7 @@ export default async function GuestOutPage({
   const places = recommendations.filter(
     (r) => !r.hostelId || r.hostelId === hostel.id,
   );
-  const hostelEvents = events.filter((e) => e.hostelId === hostel.id);
+  const hostelEvents = listEventsForHostel(hostel.id);
 
   const initialEventId =
     params.event && hostelEvents.some((e) => e.id === params.event)

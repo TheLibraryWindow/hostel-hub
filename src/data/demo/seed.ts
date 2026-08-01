@@ -1,8 +1,11 @@
 import {
   DEMO_HOSTEL_CODE,
+  DEMO_STAFF_HOUSEKEEPING_PIN,
   DEMO_STAFF_PIN,
+  DEMO_STAFF_RECEPTION_PIN,
   DEMO_STAY_PIN,
 } from "@/data/demo/credentials";
+import type { StaffRole } from "@/lib/staff-roles";
 import {
   gardenBeds,
   gardenRooms,
@@ -14,6 +17,8 @@ import {
   getActiveStaysLive,
   getLiveStay,
 } from "@/data/demo/stay-store";
+import { getStaffHostel } from "@/data/demo/staff-store";
+import { getState } from "@/data/persist/live-db";
 import type {
   Announcement,
   Bed,
@@ -36,7 +41,9 @@ import type {
 export {
   DEMO_HOSTEL_CODE,
   DEMO_PENDING_PIN,
+  DEMO_STAFF_HOUSEKEEPING_PIN,
   DEMO_STAFF_PIN,
+  DEMO_STAFF_RECEPTION_PIN,
   DEMO_STAY_PIN,
 } from "@/data/demo/credentials";
 
@@ -962,8 +969,8 @@ export function getStayBundle(stayId: string) {
   const stay = getLiveStay(stayId);
   if (!stay) return null;
 
-  const hostel = hostels.find((h) => h.id === stay.hostelId);
-  const traveller = travellers.find((t) => t.id === stay.travellerId);
+  const hostel = getStaffHostel(stay.hostelId) ?? hostels.find((h) => h.id === stay.hostelId);
+  const traveller = getTravellerById(stay.travellerId);
   const room = rooms.find((r) => r.id === stay.roomId);
   const bed = beds.find((b) => b.id === stay.bedId);
 
@@ -973,17 +980,29 @@ export function getStayBundle(stayId: string) {
 }
 
 export function findHostelByCode(hostelCode: string): Hostel | null {
-  return (
-    hostels.find((h) => h.code.toLowerCase() === hostelCode.trim().toLowerCase()) ??
-    null
+  const code = hostelCode.trim().toLowerCase();
+  const liveMatch = Object.values(getState().hostels).find(
+    (h) => h.code.toLowerCase() === code,
   );
+  if (liveMatch) return liveMatch;
+  return hostels.find((h) => h.code.toLowerCase() === code) ?? null;
 }
 
-export function verifyStaffAccess(hostelCode: string, pin: string): Hostel | null {
+const DEMO_STAFF_PIN_ROLES: Record<string, StaffRole> = {
+  [DEMO_STAFF_PIN]: "owner",
+  [DEMO_STAFF_RECEPTION_PIN]: "reception",
+  [DEMO_STAFF_HOUSEKEEPING_PIN]: "housekeeping",
+};
+
+export function verifyStaffAccess(
+  hostelCode: string,
+  pin: string,
+): { hostel: Hostel; role: StaffRole } | null {
   const hostel = findHostelByCode(hostelCode);
   if (!hostel) return null;
-  if (pin.trim() !== DEMO_STAFF_PIN) return null;
-  return hostel;
+  const role = DEMO_STAFF_PIN_ROLES[pin.trim()];
+  if (!role) return null;
+  return { hostel, role };
 }
 
 export function getActiveStaysForHostel(hostelId: string, now = new Date()) {
@@ -991,5 +1010,5 @@ export function getActiveStaysForHostel(hostelId: string, now = new Date()) {
 }
 
 export function getTravellerById(id: string): Traveller | undefined {
-  return travellers.find((t) => t.id === id);
+  return getState().travellers[id] ?? travellers.find((t) => t.id === id);
 }

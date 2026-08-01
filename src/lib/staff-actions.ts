@@ -22,6 +22,7 @@ import {
   createGuestRequest,
   createIncidentReport,
   createLostFoundItem,
+  listBedTurns,
   saveDailyCloseSnapshot,
   setBedTurnStatus,
   setFaultTicketSeverity,
@@ -30,12 +31,42 @@ import {
   setIncidentReportStatus,
   setLostFoundStatus,
 } from "@/data/demo/house-ops-store";
-import { checkInStay, resetStayToUpcoming } from "@/data/demo/stay-store";
-import { verifyStaffAccess } from "@/data/demo/seed";
+import {
+  checkInStay,
+  checkoutStay,
+  createStay,
+  listLiveStaysForHostel,
+  resetStayToUpcoming,
+  revokeStay,
+} from "@/data/demo/stay-store";
+import {
+  assignReservationBed,
+  cancelReservation,
+  checkInReservation,
+  createReservation,
+  importMockBookingArrivals,
+  getReservation,
+  markReservationCheckedInByStay,
+} from "@/data/demo/reservation-store";
+import {
+  createEvent,
+  deleteEvent,
+  listEventsForHostel,
+  updateEvent,
+} from "@/data/demo/event-store";
+import { beds as allBeds, rooms as allRooms, verifyStaffAccess } from "@/data/demo/seed";
 import { guestInfoHref, STAFF_SESSION_COOKIE } from "@/lib/guest";
 import { resolveHouseOpsModules } from "@/lib/house-ops-modules";
+import {
+  hasStaffCapability,
+  isStaffRole,
+  staffHomePath,
+  type StaffCapability,
+  type StaffRole,
+} from "@/lib/staff-roles";
 import type {
   BedTurnStatus,
+  EventCategory,
   FaultSeverity,
   FaultStatus,
   GuestRequestKind,
@@ -55,6 +86,30 @@ export type StaffAccessState = {
   error?: string;
 };
 
+export type StaffFormState = {
+  error?: string;
+  success?: string;
+};
+
+export type StaffSession = {
+  hostelId: string;
+  role: StaffRole;
+};
+
+function encodeStaffSessionCookie(session: StaffSession): string {
+  return `${session.hostelId}|${session.role}`;
+}
+
+function parseStaffSessionCookie(raw: string | undefined): StaffSession | null {
+  if (!raw) return null;
+  if (!raw.includes("|")) {
+    return { hostelId: raw, role: "owner" };
+  }
+  const [hostelId, roleRaw] = raw.split("|");
+  if (!hostelId || !isStaffRole(roleRaw)) return null;
+  return { hostelId, role: roleRaw };
+}
+
 export async function authenticateStaff(
   _prev: StaffAccessState,
   formData: FormData,
@@ -66,24 +121,31 @@ export async function authenticateStaff(
     return { error: "Enter the hostel code and staff PIN." };
   }
 
-  const hostel = verifyStaffAccess(hostelCode, pin);
-  if (!hostel) {
+  const verified = verifyStaffAccess(hostelCode, pin);
+  if (!verified) {
     return {
       error:
-        "Those staff credentials don’t match. Use the demo hostel code and staff PIN from the README.",
+        "Those staff credentials don’t match. Use a demo hostel code and staff PIN from the README.",
     };
   }
 
   const jar = await cookies();
-  jar.set(STAFF_SESSION_COOKIE, hostel.id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 12,
-  });
+  jar.set(
+    STAFF_SESSION_COOKIE,
+    encodeStaffSessionCookie({
+      hostelId: verified.hostel.id,
+      role: verified.role,
+    }),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 12,
+    },
+  );
 
-  redirect("/staff");
+  redirect(staffHomePath(verified.role));
 }
 
 export async function clearStaffSession() {
@@ -92,15 +154,34 @@ export async function clearStaffSession() {
   redirect("/staff/access");
 }
 
-export async function getStaffHostelId(): Promise<string | null> {
+export async function getStaffSession(): Promise<StaffSession | null> {
   const jar = await cookies();
-  return jar.get(STAFF_SESSION_COOKIE)?.value ?? null;
+  return parseStaffSessionCookie(jar.get(STAFF_SESSION_COOKIE)?.value);
 }
 
-export type StaffFormState = {
-  error?: string;
-  success?: string;
-};
+export async function getStaffHostelId(): Promise<string | null> {
+  const session = await getStaffSession();
+  return session?.hostelId ?? null;
+}
+
+async function requireStaffCapability(
+  capability: StaffCapability,
+): Promise<StaffFormState | StaffSession> {
+  const session = await getStaffSession();
+  if (!session) return { error: "Staff session expired." };
+  if (!hasStaffCapability(session.role, capability)) {
+    return {
+      error: "Your staff role can’t do that. Sign in with a role that can.",
+    };
+  }
+  return session;
+}
+
+function denied(
+  result: StaffFormState | StaffSession,
+): result is StaffFormState {
+  return !("hostelId" in result);
+}
 
 function revalidateGuestAndStaff() {
   revalidatePath("/staff");
@@ -112,6 +193,7 @@ function revalidateGuestAndStaff() {
   revalidatePath("/staff/admin/modules");
   revalidatePath("/staff/admin/guide");
   revalidatePath("/staff/invite");
+  revalidatePath("/staff/arrivals");
   revalidatePath("/staff/guests");
   revalidatePath("/guest");
   revalidatePath("/guest/info");
@@ -136,8 +218,9 @@ export async function saveHouseContent(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   updateHostelProfile(hostelId, {
     wifiNetwork: formString(formData, "wifiNetwork") ?? "",
@@ -171,8 +254,9 @@ export async function saveHouseOpsModules(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const patch: HouseOpsModules = {
     shiftHandover: formBoolFlag(formData, "shiftHandover"),
@@ -206,8 +290,9 @@ export async function saveHostelProfile(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const name = formString(formData, "name");
   if (name !== undefined && name.length < 2) {
@@ -270,8 +355,9 @@ export async function saveHostelProfile(
 export async function startBlankHostelSetup(
   _prev: StaffFormState,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
   applyBlankHostelTemplate(hostelId);
   revalidateGuestAndStaff();
   return {
@@ -283,8 +369,9 @@ export async function startBlankHostelSetup(
 export async function restoreGardenHostelSetup(
   _prev: StaffFormState,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
   resetHostelToSeed(hostelId);
   revalidateGuestAndStaff();
   return { success: "Restored The Garden Hostel demo profile." };
@@ -294,8 +381,9 @@ export async function createStaffAnnouncement(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("announcements");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const title = String(formData.get("title") ?? "").trim();
   const message = String(formData.get("message") ?? "").trim();
@@ -346,8 +434,9 @@ export async function createStaffHouseInfoCard(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const title = String(formData.get("title") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
@@ -370,8 +459,9 @@ export async function updateStaffHouseInfoCard(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const cardId = String(formData.get("cardId") ?? "").trim();
   const title = String(formData.get("title") ?? "").trim();
@@ -396,8 +486,9 @@ export async function deleteStaffHouseInfoCard(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const cardId = String(formData.get("cardId") ?? "").trim();
   if (!cardId) return { error: "Missing card." };
@@ -414,8 +505,9 @@ export async function moveStaffHouseInfoCard(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const cardId = String(formData.get("cardId") ?? "").trim();
   const direction = String(formData.get("direction") ?? "").trim();
@@ -435,8 +527,9 @@ export async function authoriseGuestCheckIn(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const stayId = String(formData.get("stayId") ?? "").trim();
   if (!stayId) return { error: "Missing stay." };
@@ -446,6 +539,7 @@ export async function authoriseGuestCheckIn(
     return { error: "Could not check in that guest." };
   }
 
+  await markReservationCheckedInByStay(stayId);
   revalidateGuestAndStaff();
   return {
     success: "Guest checked in — House, Info, Out, and People are unlocked on their phone.",
@@ -456,8 +550,9 @@ export async function resetPendingArrival(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const stayId = String(formData.get("stayId") ?? "").trim();
   if (!stayId) return { error: "Missing stay." };
@@ -481,8 +576,9 @@ export async function createStaffHandoverNote(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("handover");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -514,8 +610,9 @@ export async function toggleStaffHandoverPin(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("handover");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const noteId = String(formData.get("noteId") ?? "").trim();
   const pinned = String(formData.get("pinned") ?? "") === "1";
@@ -532,8 +629,9 @@ export async function toggleStaffHandoverResolved(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("handover");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const noteId = String(formData.get("noteId") ?? "").trim();
   const resolved = String(formData.get("resolved") ?? "") === "1";
@@ -578,8 +676,9 @@ export async function createStaffFaultTicket(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("faultTickets");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -616,8 +715,9 @@ export async function setStaffFaultStatus(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("faultTickets");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const ticketId = String(formData.get("ticketId") ?? "").trim();
   const statusRaw = String(formData.get("status") ?? "").trim();
@@ -647,8 +747,9 @@ export async function setStaffFaultSeverity(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("faultTickets");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const ticketId = String(formData.get("ticketId") ?? "").trim();
   const severityRaw = String(formData.get("severity") ?? "").trim();
@@ -671,8 +772,9 @@ export async function setStaffBedTurnStatus(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("bedTurns");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const turnId = String(formData.get("turnId") ?? "").trim();
   const statusRaw = String(formData.get("status") ?? "").trim();
@@ -702,8 +804,9 @@ export async function createStaffBedTurn(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("bedTurns");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -736,8 +839,9 @@ export async function createStaffLostFound(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("lostFound");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -767,8 +871,9 @@ export async function setStaffLostFoundStatus(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("lostFound");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const itemId = String(formData.get("itemId") ?? "").trim();
   const statusRaw = String(formData.get("status") ?? "").trim();
@@ -799,8 +904,9 @@ export async function createStaffGuestRequest(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("guestRequests");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -842,8 +948,9 @@ export async function setStaffGuestRequestStatus(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("guestRequests");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -902,8 +1009,9 @@ export async function createStaffIncidentReport(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("incidentReports");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -944,8 +1052,9 @@ export async function setStaffIncidentStatus(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("incidentReports");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -982,8 +1091,9 @@ export async function closeStaffDay(
   _prev: StaffFormState,
   formData: FormData,
 ): Promise<StaffFormState> {
-  const hostelId = await getStaffHostelId();
-  if (!hostelId) return { error: "Staff session expired." };
+  const gate = await requireStaffCapability("dailyClose");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
 
   const blocked = requireModule(
     hostelId,
@@ -1002,4 +1112,409 @@ export async function closeStaffDay(
   return {
     success: `Day closed for ${snapshot.dateKey} — snapshot saved.`,
   };
+}
+
+function localDateInputToIso(dateStr: string, hour: number): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const d = new Date(`${dateStr}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
+}
+
+export async function createStaffStay(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("invite");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const firstName = String(formData.get("firstName") ?? "").trim();
+  const bedId = String(formData.get("bedId") ?? "").trim();
+  const checkInDate = String(formData.get("checkInDate") ?? "").trim();
+  const checkOutDate = String(formData.get("checkOutDate") ?? "").trim();
+
+  if (firstName.length < 2) {
+    return { error: "Enter the guest’s first name." };
+  }
+
+  const bed = allBeds.find((b) => b.id === bedId);
+  const room = bed
+    ? allRooms.find((r) => r.id === bed.roomId && r.hostelId === hostelId)
+    : null;
+  if (!bed || !room) {
+    return { error: "Pick a free bed in this hostel." };
+  }
+
+  const occupied = listLiveStaysForHostel(hostelId).some(
+    (s) =>
+      s.bedId === bedId &&
+      s.status !== "checked-out" &&
+      new Date(s.accessExpiresAt) > new Date(),
+  );
+  if (occupied) {
+    return { error: "That bed already has an active stay." };
+  }
+
+  const checkIn = localDateInputToIso(checkInDate, 15);
+  const checkOut = localDateInputToIso(checkOutDate, 11);
+  if (!checkIn || !checkOut) {
+    return { error: "Choose valid check-in and check-out dates." };
+  }
+  if (new Date(checkOut) <= new Date(checkIn)) {
+    return { error: "Check-out must be after check-in." };
+  }
+
+  const { stay, traveller } = createStay({
+    hostelId,
+    firstName,
+    roomId: room.id,
+    bedId: bed.id,
+    checkIn,
+    checkOut,
+    status: "upcoming",
+  });
+
+  revalidateGuestAndStaff();
+  return {
+    success: `Stay issued for ${traveller.firstName} — PIN ${stay.demoPin}. Check them in on Arrivals when they arrive.`,
+  };
+}
+
+export async function importStaffMockBookingArrivals(
+  _prev: StaffFormState,
+  _formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+
+  const { added, skipped } = await importMockBookingArrivals(gate.hostelId);
+  revalidateGuestAndStaff();
+  if (added === 0) {
+    return {
+      success:
+        skipped > 0
+          ? "Sample Booking.com arrivals already imported (simulation)."
+          : "No sample arrivals added.",
+    };
+  }
+  return {
+    success: `Imported ${added} sample Booking.com arrival${added === 1 ? "" : "s"} (simulation)${skipped > 0 ? ` · ${skipped} already present` : ""}.`,
+  };
+}
+
+export async function createStaffReservation(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const guestName = String(formData.get("guestName") ?? "").trim();
+  const roomTypeLabel = String(formData.get("roomTypeLabel") ?? "").trim();
+  const arrivalDate = String(formData.get("arrivalDate") ?? "").trim();
+  const departureDate = String(formData.get("departureDate") ?? "").trim();
+  const guestCountRaw = Number(formData.get("guestCount") ?? 1);
+  const notes = String(formData.get("notes") ?? "").trim();
+
+  if (guestName.length < 2) {
+    return { error: "Enter the guest’s first name." };
+  }
+
+  const arrivalAt = localDateInputToIso(arrivalDate, 15);
+  const departureAt = localDateInputToIso(departureDate, 11);
+  if (!arrivalAt || !departureAt) {
+    return { error: "Choose valid arrival and departure dates." };
+  }
+  if (new Date(departureAt) <= new Date(arrivalAt)) {
+    return { error: "Departure must be after arrival." };
+  }
+
+  const reservation = await createReservation({
+    hostelId,
+    guestName,
+    guestCount: Number.isFinite(guestCountRaw) && guestCountRaw > 0
+      ? Math.min(Math.floor(guestCountRaw), 12)
+      : 1,
+    arrivalAt,
+    departureAt,
+    roomTypeLabel: roomTypeLabel || "Any bed",
+    source: "manual",
+    notes: notes || undefined,
+  });
+
+  revalidateGuestAndStaff();
+  return {
+    success: `Booking added for ${reservation.guestName} — assign a bed on Arrivals.`,
+  };
+}
+
+export async function assignStaffReservationBed(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const bedId = String(formData.get("bedId") ?? "").trim();
+  const reservation = await getReservation(reservationId);
+  if (!reservation || reservation.hostelId !== hostelId) {
+    return { error: "Reservation not found for this hostel." };
+  }
+  if (reservation.status !== "expected") {
+    return { error: "That booking already has a bed or isn’t assignable." };
+  }
+
+  const result = await assignReservationBed(reservationId, bedId);
+  if (!result) {
+    return { error: "Couldn’t assign that bed — it may already be taken." };
+  }
+
+  revalidateGuestAndStaff();
+  return {
+    success: `Bed assigned for ${result.reservation.guestName} — PIN ${result.pin}.`,
+  };
+}
+
+export async function checkInStaffReservation(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const reservation = await getReservation(reservationId);
+  if (!reservation || reservation.hostelId !== hostelId) {
+    return { error: "Reservation not found for this hostel." };
+  }
+
+  const updated = await checkInReservation(reservationId);
+  if (!updated) {
+    return { error: "Assign a bed first, then check them in." };
+  }
+
+  revalidateGuestAndStaff();
+  return {
+    success: `${updated.guestName} checked in — guest app unlocked.`,
+  };
+}
+
+export async function cancelStaffReservation(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const reservation = await getReservation(reservationId);
+  if (!reservation || reservation.hostelId !== hostelId) {
+    return { error: "Reservation not found for this hostel." };
+  }
+
+  await cancelReservation(reservationId);
+  revalidateGuestAndStaff();
+  return { success: `Cancelled booking for ${reservation.guestName}.` };
+}
+
+export async function revokeStaffStay(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const stayId = String(formData.get("stayId") ?? "").trim();
+  const stay = listLiveStaysForHostel(hostelId).find((s) => s.id === stayId);
+  if (!stay) return { error: "Stay not found for this hostel." };
+
+  revokeStay(stayId);
+  revalidateGuestAndStaff();
+  return { success: "Stay revoked — guest PIN no longer works." };
+}
+
+export async function checkoutStaffStay(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const stayId = String(formData.get("stayId") ?? "").trim();
+  const stay = listLiveStaysForHostel(hostelId).find((s) => s.id === stayId);
+  if (!stay) return { error: "Stay not found for this hostel." };
+  if (stay.status !== "checked-in") {
+    return { error: "Only checked-in guests can check out." };
+  }
+
+  const checkedOut = checkoutStay(stayId);
+  if (!checkedOut) return { error: "Could not check out that guest." };
+
+  const hostel = getStaffHostel(hostelId);
+  const modules = hostel ? resolveHouseOpsModules(hostel) : null;
+  if (modules?.bedTurns) {
+    const hasOpenTurn = listBedTurns(hostelId).some(
+      (t) => t.bedId === stay.bedId && t.status !== "ready",
+    );
+    if (!hasOpenTurn) {
+      createBedTurn({
+        hostelId,
+        roomId: stay.roomId,
+        bedId: stay.bedId,
+        reason: "departure",
+        status: "dirty",
+        note: "Checked out at desk — bed free for the next arrival",
+      });
+    }
+  }
+
+  revalidateGuestAndStaff();
+  return {
+    success:
+      "Checked out — bed is free for Arrivals. Open House if a turn was queued.",
+  };
+}
+
+const EVENT_CATEGORIES: EventCategory[] = [
+  "hostel",
+  "nearby",
+  "free",
+  "food",
+  "culture",
+  "nightlife",
+  "tours",
+  "outdoors",
+];
+
+function parseEventCategories(raw: FormDataEntryValue | null): EventCategory[] {
+  const value = String(raw ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s): s is EventCategory =>
+      EVENT_CATEGORIES.includes(s as EventCategory),
+    );
+  return value.length > 0 ? value : ["hostel"];
+}
+
+export async function createStaffEvent(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("announcements");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+  const hostel = getStaffHostel(hostelId);
+  if (!hostel) return { error: "Hostel not found." };
+
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const location = String(formData.get("location") ?? "").trim();
+  const startsAt = String(formData.get("startsAt") ?? "").trim();
+  const endsAt = String(formData.get("endsAt") ?? "").trim();
+  const price = Number(formData.get("price") ?? 0);
+  const capacity = Number(formData.get("capacity") ?? 20);
+
+  if (title.length < 2 || description.length < 8) {
+    return { error: "Add a title and a short description guests will understand." };
+  }
+  if (!location) return { error: "Where does this meet or happen?" };
+  if (!startsAt || !endsAt || Number.isNaN(Date.parse(startsAt)) || Number.isNaN(Date.parse(endsAt))) {
+    return { error: "Set a valid start and end time." };
+  }
+  if (new Date(endsAt) <= new Date(startsAt)) {
+    return { error: "End must be after start." };
+  }
+
+  createEvent({
+    hostelId,
+    title,
+    description,
+    coverImageUrl:
+      String(formData.get("coverImageUrl") ?? "").trim() ||
+      "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=80",
+    category: parseEventCategories(formData.get("categories")),
+    startsAt: new Date(startsAt).toISOString(),
+    endsAt: new Date(endsAt).toISOString(),
+    price: Number.isFinite(price) ? Math.max(0, price) : 0,
+    currency: "EUR",
+    location,
+    meetingPoint: String(formData.get("meetingPoint") ?? "").trim() || undefined,
+    capacity: Number.isFinite(capacity) ? Math.max(1, Math.floor(capacity)) : 20,
+    spacesRemaining: Number.isFinite(capacity)
+      ? Math.max(1, Math.floor(capacity))
+      : 20,
+    hostName: String(formData.get("hostName") ?? "").trim() || "Reception",
+    attendeePreview: [],
+    latitude: hostel.latitude,
+    longitude: hostel.longitude,
+    featured: String(formData.get("featured") ?? "") === "1",
+  });
+
+  revalidateGuestAndStaff();
+  return { success: "Event published — guests will see it on Out." };
+}
+
+export async function updateStaffEvent(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("announcements");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const eventId = String(formData.get("eventId") ?? "").trim();
+  if (!eventId) return { error: "Missing event." };
+
+  const existing = listEventsForHostel(hostelId).find((e) => e.id === eventId);
+  if (!existing) return { error: "Event not found for this hostel." };
+
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const location = String(formData.get("location") ?? "").trim();
+  const startsAt = String(formData.get("startsAt") ?? "").trim();
+  const endsAt = String(formData.get("endsAt") ?? "").trim();
+
+  if (title.length < 2 || description.length < 8) {
+    return { error: "Add a title and a short description." };
+  }
+
+  updateEvent(eventId, {
+    title,
+    description,
+    location,
+    meetingPoint: String(formData.get("meetingPoint") ?? "").trim() || undefined,
+    startsAt: startsAt ? new Date(startsAt).toISOString() : existing.startsAt,
+    endsAt: endsAt ? new Date(endsAt).toISOString() : existing.endsAt,
+    hostName: String(formData.get("hostName") ?? "").trim() || existing.hostName,
+    featured: String(formData.get("featured") ?? "") === "1",
+  });
+
+  revalidateGuestAndStaff();
+  return { success: "Event updated." };
+}
+
+export async function deleteStaffEvent(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("announcements");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const eventId = String(formData.get("eventId") ?? "").trim();
+  const existing = listEventsForHostel(hostelId).find((e) => e.id === eventId);
+  if (!existing) return { error: "Event not found for this hostel." };
+
+  deleteEvent(eventId);
+  revalidateGuestAndStaff();
+  return { success: "Event removed from Out." };
 }

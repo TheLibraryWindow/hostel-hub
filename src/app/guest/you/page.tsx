@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { ClearStayForm } from "@/components/guest/ClearStayForm";
+import { GuestChapterLocked } from "@/components/guest/GuestChapterLocked";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
 import { YouRewardsPanel } from "@/components/guest/HouseRewards";
 import { TravellerProfile } from "@/components/guest/TravellerProfile";
 import { listMeetPostsForStay } from "@/data/demo/meet-store";
 import { getStayBundle, getTravellerById } from "@/data/demo/seed";
+import { getLiveHostel } from "@/data/demo/staff-store";
+import { isStayUnlocked } from "@/data/demo/stay-store";
 import { getGuestStayId } from "@/lib/guest-actions";
 import { redirect } from "next/navigation";
 
@@ -19,7 +22,21 @@ export default async function GuestYouPage() {
   const bundle = getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
-  const { traveller, hostel, stay } = bundle;
+  const hostelLive = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
+
+  if (!isStayUnlocked(bundle.stay)) {
+    return (
+      <GuestPageShell hostelId={hostelLive.id} showNav>
+        <GuestChapterLocked chapter="You" />
+        <div className="mt-8">
+          <ClearStayForm stayId={bundle.stay.id} />
+        </div>
+      </GuestPageShell>
+    );
+  }
+
+  const { traveller, stay } = bundle;
+  const hostel = hostelLive;
   const ownPosts = listMeetPostsForStay(stay.id)
     .map((post) => {
       const author = getTravellerById(post.authorTravellerId);

@@ -7,6 +7,11 @@ import { DemoToolbar } from "@/components/demo/DemoToolbar";
 import { StaffMobileNav } from "@/components/staff/StaffMobileNav";
 import { clearStaffSession } from "@/lib/staff-actions";
 import { STAFF_ADMIN_NAV, STAFF_DESK_NAV } from "@/lib/staff-nav";
+import {
+  staffNavVisibility,
+  staffRoleLabel,
+  type StaffRole,
+} from "@/lib/staff-roles";
 
 function NavLink({
   href,
@@ -31,19 +36,29 @@ function NavLink({
 export function StaffPageShell({
   children,
   hostelName,
+  staffRole = "owner",
   showNav = true,
   showHouseNav = true,
 }: {
   children: ReactNode;
   hostelName?: string;
+  staffRole?: StaffRole;
   showNav?: boolean;
   /** When false, House is omitted from desk nav (no floor modules enabled). */
   showHouseNav?: boolean;
 }) {
   const pathname = usePathname();
-  const deskNav = showHouseNav
-    ? STAFF_DESK_NAV
-    : STAFF_DESK_NAV.filter((item) => item.id !== "house");
+  const vis = staffNavVisibility(staffRole);
+  const deskNav = STAFF_DESK_NAV.filter((item) => {
+    if (item.id === "overview") return vis.desk;
+    if (item.id === "arrivals") return vis.arrivals;
+    if (item.id === "house") return showHouseNav && vis.house;
+    if (item.id === "invite") return vis.invite;
+    if (item.id === "guests") return vis.guests;
+    if (item.id === "events") return vis.events;
+    return true;
+  });
+  const adminNav = vis.admin ? STAFF_ADMIN_NAV : [];
 
   return (
     <div className="demo-app-shell staff-ops min-h-full">
@@ -58,32 +73,39 @@ export function StaffPageShell({
                 {hostelName ? (
                   <p className="staff-ops__hostel">{hostelName}</p>
                 ) : null}
+                <p className="staff-ops__role type-caption text-text-muted">
+                  Signed in as {staffRoleLabel(staffRole)}
+                </p>
               </div>
             </div>
             <nav className="staff-ops__nav" aria-label="Staff sections">
-              <div className="staff-ops__nav-group" aria-label="Staff desk">
-                {deskNav.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    href={item.href}
-                    label={item.label}
-                    active={item.match(pathname)}
-                  />
-                ))}
-              </div>
-              <div
-                className="staff-ops__nav-group staff-ops__nav-group--admin"
-                aria-label="Admin"
-              >
-                {STAFF_ADMIN_NAV.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    href={item.href}
-                    label={item.label}
-                    active={item.match(pathname)}
-                  />
-                ))}
-              </div>
+              {deskNav.length > 0 ? (
+                <div className="staff-ops__nav-group" aria-label="Staff desk">
+                  {deskNav.map((item) => (
+                    <NavLink
+                      key={item.href}
+                      href={item.href}
+                      label={item.label}
+                      active={item.match(pathname)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {adminNav.length > 0 ? (
+                <div
+                  className="staff-ops__nav-group staff-ops__nav-group--admin"
+                  aria-label="Admin"
+                >
+                  {adminNav.map((item) => (
+                    <NavLink
+                      key={item.href}
+                      href={item.href}
+                      label={item.label}
+                      active={item.match(pathname)}
+                    />
+                  ))}
+                </div>
+              ) : null}
             </nav>
             <div className="staff-ops__actions">
               <Link href="/guest" className="staff-ops__ghost">
@@ -101,7 +123,12 @@ export function StaffPageShell({
       <div className={`staff-ops__body${showNav ? " pb-staff-nav" : ""}`}>
         {children}
       </div>
-      {showNav ? <StaffMobileNav showHouseNav={showHouseNav} /> : null}
+      {showNav ? (
+        <StaffMobileNav
+          showHouseNav={showHouseNav}
+          staffRole={staffRole}
+        />
+      ) : null}
     </div>
   );
 }

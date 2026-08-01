@@ -25,6 +25,12 @@ export default async function StaffAccessPage() {
         </p>
         <StaffAccessForm />
         <p className="mt-8 type-caption">
+          Prefer email staff accounts (Auth.js / Postgres)?{" "}
+          <Link href="/staff/sign-in" className="underline underline-offset-2">
+            Sign in with email
+          </Link>
+        </p>
+        <p className="mt-3 type-caption">
           Looking for a guest stay?{" "}
           <Link href="/guest/access" className="underline underline-offset-2">
             Guest access

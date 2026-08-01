@@ -8,25 +8,63 @@ Digital operating system for independent hostels, and a personal travel companio
 - React 19
 - TypeScript
 - Tailwind CSS v4
+- Prisma 6 + PostgreSQL (Neon) — Phase 0 tenancy · Phase 1 Arrivals inventory
+- Auth.js (NextAuth v5) — staff email/password (+ magic link when Resend is configured)
+
+## Phase 0 — Postgres tenancy (dual-run)
+
+Guest PIN desk and House ops still use the JSON live-db (`USE_LIVE_DB=true` by default).
+
+Staff **accounts** live in Postgres (Neon or local):
+
+1. Copy [`.env.example`](.env.example) → `.env`
+2. Set `DATABASE_URL` (Neon `sslmode=require`, or local e.g. `postgresql://postgres:postgres@localhost:5432/hostel_hub?sslmode=disable`) and `AUTH_SECRET`
+3. `npm run db:migrate` (or `db:push`) then `npm run db:seed`
+4. Open [/staff/sign-in](http://localhost:3000/staff/sign-in) — `owner@garden.demo` / `garden-owner-demo`
+
+PIN demo desk remains at [/staff/access](http://localhost:3000/staff/access) (hostel code + staff PIN). Both paths land on the same Desk.
+
+## Phase 1 — Inventory + Arrivals on Postgres
+
+When `DATABASE_URL` is set, **Arrivals** bookings and room/bed inventory use Postgres. Guest stays and PINs still create in live-db after bed assign (`USE_LIVE_DB=true`). Without `DATABASE_URL`, Arrivals falls back to the JSON store.
 
 ## Desk demo story (hostel-first GTM)
 
 1. Run `npm run dev`
-2. Staff: [http://localhost:3000/staff/access](http://localhost:3000/staff/access) — `GARDEN-MAD` / `719300`
-3. **Setup** — edit hostel name, address, Wi‑Fi, door codes, check-in times
-4. **Invite** — show QR / link (`/guest/access?code=GARDEN-MAD`) + printable PIN
-5. Guest scans or opens the link, enters stay PIN
-6. **Guests** roster — tap **Check in** on a pending arrival to unlock House / Out / People
+2. Staff: [http://localhost:3000/staff/access](http://localhost:3000/staff/access) — pick a role or use PINs below
+3. **Desk** — calm overview: needs beds, pending check-ins, house work
+4. **Arrivals** — sample Booking.com bookings (Simulation) land without a bed
+5. **Assign bed** on Sofia or Tom → HostelHub issues a stay PIN
+6. **Check in** on Arrivals → guest app unlocks (House / Out / People / You)
+7. **Guests** — in-house roster by room; **Check out** frees the bed for the next arrival
+8. **Walk-in** — fallback only when there is no OTA/phone booking (QR + issue stay)
+9. **House** — faults, bed turns, L&F, requests (Housekeeping lands here)
+
+Guest path: open [/guest/access](http://localhost:3000/guest/access)?code=GARDEN-MAD, enter the stay PIN from Arrivals / Walk-in.
+
+OTA imports are **Simulation only** — no live Booking.com or Airbnb connection in this demo.
 
 ### Demo credentials
 
 | Role | Hostel code | PIN | Behaviour |
 |------|-------------|-----|-----------|
 | Guest (fast path) | `GARDEN-MAD` | `482916` | Maya — already checked in, full unlock |
-| Guest (desk story) | `GARDEN-MAD` | `391047` | River — pending until staff Check in |
-| Staff | `GARDEN-MAD` | `719300` | Reception control center |
+| Guest (desk story) | `GARDEN-MAD` | `391047` | River — pending on Arrivals until staff Check in |
+| Staff · Owner | `GARDEN-MAD` | `719300` | Full desk + Admin |
+| Staff · Reception | `GARDEN-MAD` | `719301` | Desk + House ops, no Admin |
+| Staff · Housekeeping | `GARDEN-MAD` | `719302` | Floor queues only |
 
 Demo credentials are sample data only and are not a production security model.
+
+### Day-one packaging (House ops)
+
+| Plan | House ops included |
+|------|--------------------|
+| Starter | Handover + fault tickets |
+| Growth | + bed turns, lost & found, guest requests |
+| Pro | + incidents, end-of-day close, staff roles |
+
+Garden demo runs as **Pro** so the full ops story is visible.
 
 ## Current routes
 
@@ -41,10 +79,14 @@ Demo credentials are sample data only and are not a production security model.
 | `/guest/events` | Redirects to Out happening |
 | `/guest/meet` | People feed (locked until check-in) |
 | `/guest/you` | Traveller profile for the active stay |
-| `/staff/access` | Reception desk login |
-| `/staff` | Control center overview |
+| `/staff/access` | Staff role / PIN login (live-db demo) |
+| `/staff/sign-in` | Auth.js email staff login (Postgres) |
+| `/staff` | Desk overview — metrics + needs-you links |
+| `/staff/arrivals` | Bookings → assign bed → PIN → check-in |
+| `/staff/guests` | In-house roster + check out |
+| `/staff/invite` | Walk-in — QR / issue stay (no OTA booking) |
+| `/staff/house` | House ops queues |
+| `/staff/events` | What’s on Out |
 | `/staff/setup` | Hostel profile onboarding / edit |
-| `/staff/invite` | QR, short link, printable PINs |
-| `/staff/guests` | Roster + Check in unlock |
 | `/staff/appearance` | Guest app colours & branding hooks |
-| `/staff/house` | House content & announcements |
+| `/staff/admin/*` | Owner configuration (profile, modules, guide…) |

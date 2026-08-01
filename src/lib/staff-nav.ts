@@ -7,6 +7,13 @@ export const STAFF_NAV = [
     match: (p: string) => p === "/staff",
   },
   {
+    href: "/staff/arrivals",
+    label: "Arrivals",
+    id: "arrivals" as const,
+    group: "desk" as const,
+    match: (p: string) => p.startsWith("/staff/arrivals"),
+  },
+  {
     href: "/staff/house",
     label: "House",
     id: "house" as const,
@@ -14,18 +21,25 @@ export const STAFF_NAV = [
     match: (p: string) => p.startsWith("/staff/house"),
   },
   {
-    href: "/staff/invite",
-    label: "Invite",
-    id: "invite" as const,
-    group: "desk" as const,
-    match: (p: string) => p.startsWith("/staff/invite"),
-  },
-  {
     href: "/staff/guests",
     label: "Guests",
     id: "guests" as const,
     group: "desk" as const,
     match: (p: string) => p.startsWith("/staff/guests"),
+  },
+  {
+    href: "/staff/events",
+    label: "Events",
+    id: "events" as const,
+    group: "desk" as const,
+    match: (p: string) => p.startsWith("/staff/events"),
+  },
+  {
+    href: "/staff/invite",
+    label: "Walk-in",
+    id: "invite" as const,
+    group: "desk" as const,
+    match: (p: string) => p.startsWith("/staff/invite"),
   },
   {
     href: "/staff/admin",

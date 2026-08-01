@@ -1,15 +1,11 @@
 import {
-  bedTurns as seedBedTurns,
-  faultTickets as seedFaultTickets,
-  guestRequests as seedGuestRequests,
   getTravellerById,
-  incidentReports as seedIncidents,
-  lostFoundItems as seedLostFound,
   rooms as allRooms,
   beds as allBeds,
 } from "@/data/demo/seed";
 import { listHandoverNotes } from "@/data/demo/staff-store";
 import { getActiveStaysLive } from "@/data/demo/stay-store";
+import { getState, updateState } from "@/data/persist/live-db";
 import { isSameLocalDay } from "@/lib/guest";
 import type {
   BedTurn,
@@ -31,19 +27,6 @@ import type {
   LostFoundItem,
   LostFoundStatus,
 } from "@/lib/types";
-
-let faultList: FaultTicket[] = seedFaultTickets.map((t) => structuredClone(t));
-let turnList: BedTurn[] = seedBedTurns.map((t) => structuredClone(t));
-let lostFoundList: LostFoundItem[] = seedLostFound.map((i) =>
-  structuredClone(i),
-);
-let requestList: GuestRequest[] = seedGuestRequests.map((r) =>
-  structuredClone(r),
-);
-let incidentList: IncidentReport[] = seedIncidents.map((i) =>
-  structuredClone(i),
-);
-let dailyCloseList: DailyCloseSnapshot[] = [];
 
 function localDateKey(now = new Date()): string {
   const y = now.getFullYear();
@@ -143,7 +126,7 @@ function sortIncidents(incidents: IncidentReport[]): IncidentReport[] {
 
 /** Open first, then by severity / recency. */
 export function listFaultTickets(hostelId: string): FaultTicket[] {
-  return sortFaults(faultList.filter((t) => t.hostelId === hostelId));
+  return sortFaults(getState().faults.filter((t) => t.hostelId === hostelId));
 }
 
 export function createFaultTicket(input: {
@@ -155,22 +138,24 @@ export function createFaultTicket(input: {
   reportedBy?: string;
   stayId?: string;
 }): FaultTicket {
-  const now = new Date().toISOString();
-  const ticket: FaultTicket = {
-    id: `fault_${Date.now().toString(36)}`,
-    hostelId: input.hostelId,
-    title: input.title.trim(),
-    detail: input.detail.trim(),
-    location: (input.location ?? "").trim() || "House",
-    severity: input.severity ?? "medium",
-    status: "open",
-    reportedBy: (input.reportedBy ?? "Desk").trim() || "Desk",
-    createdAt: now,
-    updatedAt: now,
-    stayId: input.stayId,
-  };
-  faultList = [ticket, ...faultList];
-  return ticket;
+  return updateState((state) => {
+    const now = new Date().toISOString();
+    const ticket: FaultTicket = {
+      id: `fault_${Date.now().toString(36)}`,
+      hostelId: input.hostelId,
+      title: input.title.trim(),
+      detail: input.detail.trim(),
+      location: (input.location ?? "").trim() || "House",
+      severity: input.severity ?? "medium",
+      status: "open",
+      reportedBy: (input.reportedBy ?? "Desk").trim() || "Desk",
+      createdAt: now,
+      updatedAt: now,
+      stayId: input.stayId,
+    };
+    state.faults = [ticket, ...state.faults];
+    return ticket;
+  });
 }
 
 export function setFaultTicketStatus(
@@ -178,21 +163,23 @@ export function setFaultTicketStatus(
   ticketId: string,
   status: FaultStatus,
 ): FaultTicket | null {
-  const idx = faultList.findIndex(
-    (t) => t.id === ticketId && t.hostelId === hostelId,
-  );
-  if (idx < 0) return null;
-  const next: FaultTicket = {
-    ...faultList[idx],
-    status,
-    updatedAt: new Date().toISOString(),
-  };
-  faultList = [
-    ...faultList.slice(0, idx),
-    next,
-    ...faultList.slice(idx + 1),
-  ];
-  return next;
+  return updateState((state) => {
+    const idx = state.faults.findIndex(
+      (t) => t.id === ticketId && t.hostelId === hostelId,
+    );
+    if (idx < 0) return null;
+    const next: FaultTicket = {
+      ...state.faults[idx],
+      status,
+      updatedAt: new Date().toISOString(),
+    };
+    state.faults = [
+      ...state.faults.slice(0, idx),
+      next,
+      ...state.faults.slice(idx + 1),
+    ];
+    return next;
+  });
 }
 
 export function setFaultTicketSeverity(
@@ -200,21 +187,23 @@ export function setFaultTicketSeverity(
   ticketId: string,
   severity: FaultSeverity,
 ): FaultTicket | null {
-  const idx = faultList.findIndex(
-    (t) => t.id === ticketId && t.hostelId === hostelId,
-  );
-  if (idx < 0) return null;
-  const next: FaultTicket = {
-    ...faultList[idx],
-    severity,
-    updatedAt: new Date().toISOString(),
-  };
-  faultList = [
-    ...faultList.slice(0, idx),
-    next,
-    ...faultList.slice(idx + 1),
-  ];
-  return next;
+  return updateState((state) => {
+    const idx = state.faults.findIndex(
+      (t) => t.id === ticketId && t.hostelId === hostelId,
+    );
+    if (idx < 0) return null;
+    const next: FaultTicket = {
+      ...state.faults[idx],
+      severity,
+      updatedAt: new Date().toISOString(),
+    };
+    state.faults = [
+      ...state.faults.slice(0, idx),
+      next,
+      ...state.faults.slice(idx + 1),
+    ];
+    return next;
+  });
 }
 
 /**
@@ -225,53 +214,57 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
   const leaving = getActiveStaysLive(hostelId).filter((s) =>
     isSameLocalDay(s.checkOut, now),
   );
-  const created: BedTurn[] = [];
+  if (leaving.length === 0) return [];
 
-  for (const stay of leaving) {
-    const existing = turnList.find(
-      (t) =>
-        t.hostelId === hostelId &&
-        t.bedId === stay.bedId &&
-        t.status !== "ready",
-    );
-    if (existing) continue;
+  return updateState((state) => {
+    const created: BedTurn[] = [];
 
-    const readySameBed = turnList.find(
-      (t) => t.hostelId === hostelId && t.bedId === stay.bedId,
-    );
-    if (readySameBed?.status === "ready" && readySameBed.stayId === stay.id) {
-      continue;
+    for (const stay of leaving) {
+      const existing = state.bedTurns.find(
+        (t) =>
+          t.hostelId === hostelId &&
+          t.bedId === stay.bedId &&
+          t.status !== "ready",
+      );
+      if (existing) continue;
+
+      const readySameBed = state.bedTurns.find(
+        (t) => t.hostelId === hostelId && t.bedId === stay.bedId,
+      );
+      if (readySameBed?.status === "ready" && readySameBed.stayId === stay.id) {
+        continue;
+      }
+      if (readySameBed && readySameBed.stayId === stay.id) continue;
+
+      const alreadyForStay = state.bedTurns.some(
+        (t) => t.hostelId === hostelId && t.stayId === stay.id,
+      );
+      if (alreadyForStay) continue;
+
+      const traveller = getTravellerById(stay.travellerId);
+      const turn: BedTurn = {
+        id: `turn_${Date.now().toString(36)}_${stay.bedId.slice(-4)}`,
+        hostelId,
+        roomId: stay.roomId,
+        bedId: stay.bedId,
+        status: "dirty",
+        reason: "departure",
+        guestName: traveller?.firstName,
+        stayId: stay.id,
+        note: "Leaving today — spawned from roster",
+        updatedAt: new Date().toISOString(),
+      };
+      state.bedTurns = [turn, ...state.bedTurns];
+      created.push(turn);
     }
-    if (readySameBed && readySameBed.stayId === stay.id) continue;
 
-    const alreadyForStay = turnList.some(
-      (t) => t.hostelId === hostelId && t.stayId === stay.id,
-    );
-    if (alreadyForStay) continue;
-
-    const traveller = getTravellerById(stay.travellerId);
-    const turn: BedTurn = {
-      id: `turn_${Date.now().toString(36)}_${stay.bedId.slice(-4)}`,
-      hostelId,
-      roomId: stay.roomId,
-      bedId: stay.bedId,
-      status: "dirty",
-      reason: "departure",
-      guestName: traveller?.firstName,
-      stayId: stay.id,
-      note: "Leaving today — spawned from roster",
-      updatedAt: new Date().toISOString(),
-    };
-    turnList = [turn, ...turnList];
-    created.push(turn);
-  }
-
-  return created;
+    return created;
+  });
 }
 
 export function listBedTurns(hostelId: string): BedTurn[] {
   syncDepartureTurns(hostelId);
-  return sortTurns(turnList.filter((t) => t.hostelId === hostelId));
+  return sortTurns(getState().bedTurns.filter((t) => t.hostelId === hostelId));
 }
 
 export function setBedTurnStatus(
@@ -279,21 +272,23 @@ export function setBedTurnStatus(
   turnId: string,
   status: BedTurnStatus,
 ): BedTurn | null {
-  const idx = turnList.findIndex(
-    (t) => t.id === turnId && t.hostelId === hostelId,
-  );
-  if (idx < 0) return null;
-  const next: BedTurn = {
-    ...turnList[idx],
-    status,
-    updatedAt: new Date().toISOString(),
-  };
-  turnList = [
-    ...turnList.slice(0, idx),
-    next,
-    ...turnList.slice(idx + 1),
-  ];
-  return next;
+  return updateState((state) => {
+    const idx = state.bedTurns.findIndex(
+      (t) => t.id === turnId && t.hostelId === hostelId,
+    );
+    if (idx < 0) return null;
+    const next: BedTurn = {
+      ...state.bedTurns[idx],
+      status,
+      updatedAt: new Date().toISOString(),
+    };
+    state.bedTurns = [
+      ...state.bedTurns.slice(0, idx),
+      next,
+      ...state.bedTurns.slice(idx + 1),
+    ];
+    return next;
+  });
 }
 
 export function createBedTurn(input: {
@@ -311,23 +306,27 @@ export function createBedTurn(input: {
   const bed = allBeds.find((b) => b.id === input.bedId && b.roomId === input.roomId);
   if (!room || !bed) return null;
 
-  const turn: BedTurn = {
-    id: `turn_${Date.now().toString(36)}`,
-    hostelId: input.hostelId,
-    roomId: input.roomId,
-    bedId: input.bedId,
-    status: input.status ?? "dirty",
-    reason: input.reason ?? "manual",
-    guestName: input.guestName?.trim() || undefined,
-    note: input.note?.trim() || undefined,
-    updatedAt: new Date().toISOString(),
-  };
-  turnList = [turn, ...turnList];
-  return turn;
+  return updateState((state) => {
+    const turn: BedTurn = {
+      id: `turn_${Date.now().toString(36)}`,
+      hostelId: input.hostelId,
+      roomId: input.roomId,
+      bedId: input.bedId,
+      status: input.status ?? "dirty",
+      reason: input.reason ?? "manual",
+      guestName: input.guestName?.trim() || undefined,
+      note: input.note?.trim() || undefined,
+      updatedAt: new Date().toISOString(),
+    };
+    state.bedTurns = [turn, ...state.bedTurns];
+    return turn;
+  });
 }
 
 export function listLostFoundItems(hostelId: string): LostFoundItem[] {
-  return sortLostFound(lostFoundList.filter((i) => i.hostelId === hostelId));
+  return sortLostFound(
+    getState().lostFound.filter((i) => i.hostelId === hostelId),
+  );
 }
 
 export function createLostFoundItem(input: {
@@ -336,17 +335,19 @@ export function createLostFoundItem(input: {
   locationFound: string;
   loggedBy?: string;
 }): LostFoundItem {
-  const item: LostFoundItem = {
-    id: `lf_${Date.now().toString(36)}`,
-    hostelId: input.hostelId,
-    description: input.description.trim(),
-    locationFound: input.locationFound.trim(),
-    status: "found",
-    loggedBy: (input.loggedBy ?? "Desk").trim() || "Desk",
-    createdAt: new Date().toISOString(),
-  };
-  lostFoundList = [item, ...lostFoundList];
-  return item;
+  return updateState((state) => {
+    const item: LostFoundItem = {
+      id: `lf_${Date.now().toString(36)}`,
+      hostelId: input.hostelId,
+      description: input.description.trim(),
+      locationFound: input.locationFound.trim(),
+      status: "found",
+      loggedBy: (input.loggedBy ?? "Desk").trim() || "Desk",
+      createdAt: new Date().toISOString(),
+    };
+    state.lostFound = [item, ...state.lostFound];
+    return item;
+  });
 }
 
 export function setLostFoundStatus(
@@ -355,30 +356,30 @@ export function setLostFoundStatus(
   status: LostFoundStatus,
   claimedBy?: string,
 ): LostFoundItem | null {
-  const idx = lostFoundList.findIndex(
-    (i) => i.id === itemId && i.hostelId === hostelId,
-  );
-  if (idx < 0) return null;
-  const next: LostFoundItem = {
-    ...lostFoundList[idx],
-    status,
-    claimedAt:
-      status === "claimed" ? new Date().toISOString() : undefined,
-    claimedBy:
-      status === "claimed"
-        ? (claimedBy?.trim() || "Guest")
-        : undefined,
-  };
-  lostFoundList = [
-    ...lostFoundList.slice(0, idx),
-    next,
-    ...lostFoundList.slice(idx + 1),
-  ];
-  return next;
+  return updateState((state) => {
+    const idx = state.lostFound.findIndex(
+      (i) => i.id === itemId && i.hostelId === hostelId,
+    );
+    if (idx < 0) return null;
+    const next: LostFoundItem = {
+      ...state.lostFound[idx],
+      status,
+      claimedAt: status === "claimed" ? new Date().toISOString() : undefined,
+      claimedBy: status === "claimed" ? claimedBy?.trim() || "Guest" : undefined,
+    };
+    state.lostFound = [
+      ...state.lostFound.slice(0, idx),
+      next,
+      ...state.lostFound.slice(idx + 1),
+    ];
+    return next;
+  });
 }
 
 export function listGuestRequests(hostelId: string): GuestRequest[] {
-  return sortRequests(requestList.filter((r) => r.hostelId === hostelId));
+  return sortRequests(
+    getState().guestRequests.filter((r) => r.hostelId === hostelId),
+  );
 }
 
 export function createGuestRequest(input: {
@@ -392,22 +393,24 @@ export function createGuestRequest(input: {
   /** When true (guest approval flow), starts as open/pending. */
   requireApproval?: boolean;
 }): GuestRequest {
-  const now = new Date().toISOString();
-  const request: GuestRequest = {
-    id: `req_${Date.now().toString(36)}`,
-    hostelId: input.hostelId,
-    kind: input.kind,
-    status: "open",
-    guestName: input.guestName.trim(),
-    detail: input.detail.trim(),
-    stayId: input.stayId,
-    roomLabel: input.roomLabel?.trim() || undefined,
-    source: input.source ?? "staff",
-    createdAt: now,
-    updatedAt: now,
-  };
-  requestList = [request, ...requestList];
-  return request;
+  return updateState((state) => {
+    const now = new Date().toISOString();
+    const request: GuestRequest = {
+      id: `req_${Date.now().toString(36)}`,
+      hostelId: input.hostelId,
+      kind: input.kind,
+      status: "open",
+      guestName: input.guestName.trim(),
+      detail: input.detail.trim(),
+      stayId: input.stayId,
+      roomLabel: input.roomLabel?.trim() || undefined,
+      source: input.source ?? "staff",
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.guestRequests = [request, ...state.guestRequests];
+    return request;
+  });
 }
 
 export function setGuestRequestStatus(
@@ -416,32 +419,36 @@ export function setGuestRequestStatus(
   status: GuestRequestStatus,
   decidedBy = "Desk",
 ): GuestRequest | null {
-  const idx = requestList.findIndex(
-    (r) => r.id === requestId && r.hostelId === hostelId,
-  );
-  if (idx < 0) return null;
-  const now = new Date().toISOString();
-  const prev = requestList[idx];
-  const decision =
-    status === "approved" || status === "declined"
-      ? { decidedBy, decidedAt: now }
-      : {};
-  const next: GuestRequest = {
-    ...prev,
-    status,
-    updatedAt: now,
-    ...decision,
-  };
-  requestList = [
-    ...requestList.slice(0, idx),
-    next,
-    ...requestList.slice(idx + 1),
-  ];
-  return next;
+  return updateState((state) => {
+    const idx = state.guestRequests.findIndex(
+      (r) => r.id === requestId && r.hostelId === hostelId,
+    );
+    if (idx < 0) return null;
+    const now = new Date().toISOString();
+    const prev = state.guestRequests[idx];
+    const decision =
+      status === "approved" || status === "declined"
+        ? { decidedBy, decidedAt: now }
+        : {};
+    const next: GuestRequest = {
+      ...prev,
+      status,
+      updatedAt: now,
+      ...decision,
+    };
+    state.guestRequests = [
+      ...state.guestRequests.slice(0, idx),
+      next,
+      ...state.guestRequests.slice(idx + 1),
+    ];
+    return next;
+  });
 }
 
 export function listIncidentReports(hostelId: string): IncidentReport[] {
-  return sortIncidents(incidentList.filter((i) => i.hostelId === hostelId));
+  return sortIncidents(
+    getState().incidents.filter((i) => i.hostelId === hostelId),
+  );
 }
 
 export function createIncidentReport(input: {
@@ -453,22 +460,24 @@ export function createIncidentReport(input: {
   guestNote?: string;
   reportedBy?: string;
 }): IncidentReport {
-  const now = new Date().toISOString();
-  const report: IncidentReport = {
-    id: `inc_${Date.now().toString(36)}`,
-    hostelId: input.hostelId,
-    category: input.category,
-    summary: input.summary.trim(),
-    roomNote: input.roomNote?.trim() || undefined,
-    guestNote: input.guestNote?.trim() || undefined,
-    severity: input.severity ?? "medium",
-    status: "open",
-    reportedBy: (input.reportedBy ?? "Desk").trim() || "Desk",
-    createdAt: now,
-    updatedAt: now,
-  };
-  incidentList = [report, ...incidentList];
-  return report;
+  return updateState((state) => {
+    const now = new Date().toISOString();
+    const report: IncidentReport = {
+      id: `inc_${Date.now().toString(36)}`,
+      hostelId: input.hostelId,
+      category: input.category,
+      summary: input.summary.trim(),
+      roomNote: input.roomNote?.trim() || undefined,
+      guestNote: input.guestNote?.trim() || undefined,
+      severity: input.severity ?? "medium",
+      status: "open",
+      reportedBy: (input.reportedBy ?? "Desk").trim() || "Desk",
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.incidents = [report, ...state.incidents];
+    return report;
+  });
 }
 
 export function setIncidentReportStatus(
@@ -476,21 +485,23 @@ export function setIncidentReportStatus(
   incidentId: string,
   status: IncidentStatus,
 ): IncidentReport | null {
-  const idx = incidentList.findIndex(
-    (i) => i.id === incidentId && i.hostelId === hostelId,
-  );
-  if (idx < 0) return null;
-  const next: IncidentReport = {
-    ...incidentList[idx],
-    status,
-    updatedAt: new Date().toISOString(),
-  };
-  incidentList = [
-    ...incidentList.slice(0, idx),
-    next,
-    ...incidentList.slice(idx + 1),
-  ];
-  return next;
+  return updateState((state) => {
+    const idx = state.incidents.findIndex(
+      (i) => i.id === incidentId && i.hostelId === hostelId,
+    );
+    if (idx < 0) return null;
+    const next: IncidentReport = {
+      ...state.incidents[idx],
+      status,
+      updatedAt: new Date().toISOString(),
+    };
+    state.incidents = [
+      ...state.incidents.slice(0, idx),
+      next,
+      ...state.incidents.slice(idx + 1),
+    ];
+    return next;
+  });
 }
 
 /** Live preview of what Close day would capture right now. */
@@ -498,21 +509,22 @@ export function buildDailyCloseDraft(
   hostelId: string,
   now = new Date(),
 ): Omit<DailyCloseSnapshot, "id" | "closedAt" | "closedBy" | "note"> {
+  const state = getState();
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostelId);
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const totalBeds = allBeds.filter((b) => roomIds.has(b.roomId)).length;
   const active = getActiveStaysLive(hostelId, now);
   const leavingToday = active.filter((s) => isSameLocalDay(s.checkOut, now))
     .length;
-  const openFaults = faultList.filter(
+  const openFaults = state.faults.filter(
     (t) => t.hostelId === hostelId && t.status !== "done",
   ).length;
-  const pendingGuestRequests = requestList.filter(
+  const pendingGuestRequests = state.guestRequests.filter(
     (r) =>
       r.hostelId === hostelId &&
       (r.status === "open" || r.status === "approved"),
   ).length;
-  const openIncidents = incidentList.filter(
+  const openIncidents = state.incidents.filter(
     (i) => i.hostelId === hostelId && i.status !== "closed",
   ).length;
   const pinnedHandoverNotes: DailyCloseHandoverPin[] = listHandoverNotes(
@@ -542,7 +554,7 @@ export function buildDailyCloseDraft(
 export function listDailyCloseSnapshots(
   hostelId: string,
 ): DailyCloseSnapshot[] {
-  return [...dailyCloseList]
+  return [...getState().dailyCloses]
     .filter((s) => s.hostelId === hostelId)
     .sort(
       (a, b) =>
@@ -555,7 +567,7 @@ export function getDailyCloseForDate(
   dateKey: string,
 ): DailyCloseSnapshot | null {
   return (
-    dailyCloseList.find(
+    getState().dailyCloses.find(
       (s) => s.hostelId === hostelId && s.dateKey === dateKey,
     ) ?? null
   );
@@ -570,27 +582,29 @@ export function saveDailyCloseSnapshot(input: {
 }): DailyCloseSnapshot {
   const now = input.now ?? new Date();
   const draft = buildDailyCloseDraft(input.hostelId, now);
-  const snapshot: DailyCloseSnapshot = {
-    id: `close_${Date.now().toString(36)}`,
-    ...draft,
-    closedAt: now.toISOString(),
-    closedBy: (input.closedBy ?? "Desk").trim() || "Desk",
-    note: input.note?.trim() || undefined,
-  };
+  return updateState((state) => {
+    const snapshot: DailyCloseSnapshot = {
+      id: `close_${Date.now().toString(36)}`,
+      ...draft,
+      closedAt: now.toISOString(),
+      closedBy: (input.closedBy ?? "Desk").trim() || "Desk",
+      note: input.note?.trim() || undefined,
+    };
 
-  const existingIdx = dailyCloseList.findIndex(
-    (s) => s.hostelId === input.hostelId && s.dateKey === snapshot.dateKey,
-  );
-  if (existingIdx >= 0) {
-    dailyCloseList = [
-      ...dailyCloseList.slice(0, existingIdx),
-      snapshot,
-      ...dailyCloseList.slice(existingIdx + 1),
-    ];
-  } else {
-    dailyCloseList = [snapshot, ...dailyCloseList];
-  }
-  return snapshot;
+    const existingIdx = state.dailyCloses.findIndex(
+      (s) => s.hostelId === input.hostelId && s.dateKey === snapshot.dateKey,
+    );
+    if (existingIdx >= 0) {
+      state.dailyCloses = [
+        ...state.dailyCloses.slice(0, existingIdx),
+        snapshot,
+        ...state.dailyCloses.slice(existingIdx + 1),
+      ];
+    } else {
+      state.dailyCloses = [snapshot, ...state.dailyCloses];
+    }
+    return snapshot;
+  });
 }
 
 export function countOpenHouseOps(
@@ -605,14 +619,15 @@ export function countOpenHouseOps(
   openIncidents: number;
 } {
   syncDepartureTurns(hostelId);
+  const state = getState();
   const openFaults =
     !modules || modules.faultTickets
-      ? faultList.filter((t) => t.hostelId === hostelId && t.status !== "done")
+      ? state.faults.filter((t) => t.hostelId === hostelId && t.status !== "done")
           .length
       : 0;
   const dirtyOrCleaning =
     !modules || modules.bedTurns
-      ? turnList.filter(
+      ? state.bedTurns.filter(
           (t) =>
             t.hostelId === hostelId &&
             (t.status === "dirty" || t.status === "cleaning"),
@@ -620,13 +635,13 @@ export function countOpenHouseOps(
       : 0;
   const foundItems =
     !modules || modules.lostFound
-      ? lostFoundList.filter(
+      ? state.lostFound.filter(
           (i) => i.hostelId === hostelId && i.status === "found",
         ).length
       : 0;
   const openRequests =
     !modules || modules.guestRequests
-      ? requestList.filter(
+      ? state.guestRequests.filter(
           (r) =>
             r.hostelId === hostelId &&
             (r.status === "open" || r.status === "approved"),
@@ -634,13 +649,13 @@ export function countOpenHouseOps(
       : 0;
   const pendingApprovals =
     !modules || (modules.guestRequests && modules.guestRequestApproval)
-      ? requestList.filter(
+      ? state.guestRequests.filter(
           (r) => r.hostelId === hostelId && r.status === "open",
         ).length
       : 0;
   const openIncidents =
     !modules || modules.incidentReports
-      ? incidentList.filter(
+      ? state.incidents.filter(
           (i) => i.hostelId === hostelId && i.status !== "closed",
         ).length
       : 0;

@@ -1,0 +1,252 @@
+/**
+ * Live-db reservation implementation (USE_LIVE_DB / no DATABASE_URL fallback).
+ */
+import { getState, updateState } from "@/data/persist/live-db";
+import { buildMockBookingFixtures } from "@/data/demo/reservation-fixtures";
+import { createStay, getLiveStay, checkInStay } from "@/data/demo/stay-store";
+import { beds as allBeds, rooms as allRooms } from "@/data/demo/seed";
+import type {
+  Reservation,
+  ReservationSource,
+} from "@/lib/types";
+
+export function listReservationsLive(hostelId: string): Reservation[] {
+  return getState()
+    .reservations.filter((r) => r.hostelId === hostelId)
+    .sort(
+      (a, b) =>
+        new Date(a.arrivalAt).getTime() - new Date(b.arrivalAt).getTime(),
+    );
+}
+
+export function getReservationLive(id: string): Reservation | null {
+  return getState().reservations.find((r) => r.id === id) ?? null;
+}
+
+export function createReservationLive(input: {
+  hostelId: string;
+  guestName: string;
+  guestCount?: number;
+  arrivalAt: string;
+  departureAt: string;
+  roomTypeLabel: string;
+  source: ReservationSource;
+  externalId?: string | null;
+  notes?: string;
+  isSimulation?: boolean;
+}): Reservation {
+  return updateState((state) => {
+    const now = new Date().toISOString();
+    const reservation: Reservation = {
+      id: `res_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      hostelId: input.hostelId,
+      guestName: input.guestName.trim(),
+      guestCount: input.guestCount ?? 1,
+      arrivalAt: input.arrivalAt,
+      departureAt: input.departureAt,
+      roomTypeLabel: input.roomTypeLabel.trim() || "Any bed",
+      source: input.source,
+      externalId: input.externalId ?? null,
+      status: "expected",
+      notes: input.notes?.trim() || undefined,
+      createdAt: now,
+      updatedAt: now,
+      isSimulation: input.isSimulation,
+    };
+    state.reservations = [reservation, ...state.reservations];
+    return reservation;
+  });
+}
+
+export function importMockBookingArrivalsLive(hostelId: string): {
+  added: number;
+  skipped: number;
+} {
+  return updateState((state) => {
+    const existingExt = new Set(
+      state.reservations
+        .filter((r) => r.hostelId === hostelId && r.externalId)
+        .map((r) => r.externalId as string),
+    );
+    let added = 0;
+    let skipped = 0;
+    for (const fixture of buildMockBookingFixtures(hostelId)) {
+      if (fixture.externalId && existingExt.has(fixture.externalId)) {
+        skipped += 1;
+        continue;
+      }
+      state.reservations = [fixture, ...state.reservations];
+      if (fixture.externalId) existingExt.add(fixture.externalId);
+      added += 1;
+    }
+    return { added, skipped };
+  });
+}
+
+export function cancelReservationLive(
+  reservationId: string,
+): Reservation | null {
+  return updateState((state) => {
+    const idx = state.reservations.findIndex((r) => r.id === reservationId);
+    if (idx < 0) return null;
+    const next: Reservation = {
+      ...state.reservations[idx],
+      status: "cancelled",
+      updatedAt: new Date().toISOString(),
+    };
+    state.reservations = [
+      ...state.reservations.slice(0, idx),
+      next,
+      ...state.reservations.slice(idx + 1),
+    ];
+    return next;
+  });
+}
+
+export function assignReservationBedLive(
+  reservationId: string,
+  bedId: string,
+): { reservation: Reservation; pin: string } | null {
+  const reservation = getReservationLive(reservationId);
+  if (!reservation || reservation.status === "cancelled") return null;
+  if (reservation.status === "checked_in") return null;
+  if (reservation.status === "assigned" && reservation.stayId) return null;
+
+  const bed = allBeds.find((b) => b.id === bedId);
+  const room = bed
+    ? allRooms.find(
+        (r) => r.id === bed.roomId && r.hostelId === reservation.hostelId,
+      )
+    : null;
+  if (!bed || !room) return null;
+
+  const occupied = Object.values(getState().stays).some(
+    (s) =>
+      s.hostelId === reservation.hostelId &&
+      s.bedId === bedId &&
+      s.status !== "checked-out" &&
+      new Date(s.accessExpiresAt) > new Date(),
+  );
+  if (occupied) return null;
+
+  const { stay } = createStay({
+    hostelId: reservation.hostelId,
+    firstName: reservation.guestName,
+    roomId: room.id,
+    bedId: bed.id,
+    checkIn: reservation.arrivalAt,
+    checkOut: reservation.departureAt,
+    status: "upcoming",
+  });
+
+  const updated = updateState((state) => {
+    const idx = state.reservations.findIndex((r) => r.id === reservationId);
+    if (idx < 0) return null;
+    const next: Reservation = {
+      ...state.reservations[idx],
+      status: "assigned",
+      roomId: room.id,
+      bedId: bed.id,
+      stayId: stay.id,
+      updatedAt: new Date().toISOString(),
+    };
+    state.reservations = [
+      ...state.reservations.slice(0, idx),
+      next,
+      ...state.reservations.slice(idx + 1),
+    ];
+    return next;
+  });
+
+  if (!updated) return null;
+  return { reservation: updated, pin: stay.demoPin };
+}
+
+export function checkInReservationLive(
+  reservationId: string,
+): Reservation | null {
+  const reservation = getReservationLive(reservationId);
+  if (!reservation?.stayId || reservation.status === "cancelled") return null;
+
+  const stay = checkInStay(reservation.stayId);
+  if (!stay) return null;
+
+  return updateState((state) => {
+    const idx = state.reservations.findIndex((r) => r.id === reservationId);
+    if (idx < 0) return null;
+    const next: Reservation = {
+      ...state.reservations[idx],
+      status: "checked_in",
+      updatedAt: new Date().toISOString(),
+    };
+    state.reservations = [
+      ...state.reservations.slice(0, idx),
+      next,
+      ...state.reservations.slice(idx + 1),
+    ];
+    return next;
+  });
+}
+
+export function markReservationCheckedInByStayLive(stayId: string): void {
+  updateState((state) => {
+    const idx = state.reservations.findIndex((r) => r.stayId === stayId);
+    if (idx < 0) return;
+    if (state.reservations[idx].status === "cancelled") return;
+    state.reservations = [
+      ...state.reservations.slice(0, idx),
+      {
+        ...state.reservations[idx],
+        status: "checked_in",
+        updatedAt: new Date().toISOString(),
+      },
+      ...state.reservations.slice(idx + 1),
+    ];
+  });
+}
+
+export function listFreeBedsLive(hostelId: string): {
+  bedId: string;
+  label: string;
+  roomId: string;
+  roomName: string;
+}[] {
+  const now = new Date();
+  const hostelRooms = allRooms.filter((r) => r.hostelId === hostelId);
+  const roomById = new Map(hostelRooms.map((r) => [r.id, r]));
+  const occupied = new Set(
+    Object.values(getState().stays)
+      .filter(
+        (s) =>
+          s.hostelId === hostelId &&
+          s.status !== "checked-out" &&
+          new Date(s.accessExpiresAt) > now,
+      )
+      .map((s) => s.bedId),
+  );
+  return allBeds
+    .filter((b) => roomById.has(b.roomId) && !occupied.has(b.id))
+    .map((b) => {
+      const room = roomById.get(b.roomId)!;
+      return {
+        bedId: b.id,
+        label: `${room.name} · ${b.label}`,
+        roomId: room.id,
+        roomName: room.name,
+      };
+    });
+}
+
+export function getInventoryLive(hostelId: string): {
+  rooms: { id: string; name: string }[];
+  beds: { id: string; roomId: string; label: string }[];
+} {
+  const rooms = allRooms
+    .filter((r) => r.hostelId === hostelId)
+    .map((r) => ({ id: r.id, name: r.name }));
+  const roomIds = new Set(rooms.map((r) => r.id));
+  const beds = allBeds
+    .filter((b) => roomIds.has(b.roomId))
+    .map((b) => ({ id: b.id, roomId: b.roomId, label: b.label }));
+  return { rooms, beds };
+}

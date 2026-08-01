@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-/** Shown on Out / People when stay is still pending desk check-in. */
+/** Shown on Out / People / You when stay is still pending desk check-in. */
 export function GuestChapterLocked({
   chapter,
 }: {
-  chapter: "Out" | "People" | "Info" | "House essentials";
+  chapter: "Out" | "People" | "Info" | "House essentials" | "You";
 }) {
   return (
     <div className="guest-locked animate-fade-rise pt-4">
