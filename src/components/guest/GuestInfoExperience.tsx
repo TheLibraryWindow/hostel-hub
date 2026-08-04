@@ -2,6 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { HouseInfoIcon } from "@/components/shared/HouseInfoIcon";
+import {
+  recordInfoCardOpen,
+  syncInfoCardRequirements,
+} from "@/data/demo/badge-store";
 import type { HouseInfoCard } from "@/lib/types";
 
 function excerpt(body: string, max = 110): string {
@@ -68,10 +72,12 @@ function InfoCardRow({
 }
 
 export function GuestInfoExperience({
+  stayId,
   hostelName,
   cards,
   initialCardId,
 }: {
+  stayId: string;
   hostelName: string;
   cards: HouseInfoCard[];
   initialCardId?: string;
@@ -86,6 +92,17 @@ export function GuestInfoExperience({
   );
   const [highlightId, setHighlightId] = useState<string | null>(resolvedTarget);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    syncInfoCardRequirements(
+      stayId,
+      cards.map((c) => c.id),
+    );
+  }, [stayId, cards]);
+
+  useEffect(() => {
+    if (openId) recordInfoCardOpen(stayId, openId);
+  }, [stayId, openId]);
 
   useEffect(() => {
     if (!resolvedTarget || !listRef.current) return;
@@ -129,7 +146,8 @@ export function GuestInfoExperience({
         <h1 className="type-page mt-2">House guide</h1>
         <p className="mt-2 type-body text-text-secondary max-w-prose">
           How shared spaces work at {hostelName} — kitchen, courtyard, quiet
-          hours, and the rest of the house.
+          hours, and the rest of the house. Open each card, then scroll to the
+          bottom to tick off Info.
         </p>
         {initialCardId && !resolvedTarget ? (
           <p className="mt-3 type-caption text-text-muted" role="status">
@@ -140,7 +158,11 @@ export function GuestInfoExperience({
 
       <div className="guest-info__index mt-6" aria-hidden>
         {cards.map((card) => (
-          <span key={card.id} className="guest-info__index-dot" data-icon={card.iconId} />
+          <span
+            key={card.id}
+            className="guest-info__index-dot"
+            data-icon={card.iconId}
+          />
         ))}
       </div>
 

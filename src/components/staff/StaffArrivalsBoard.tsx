@@ -4,6 +4,10 @@ import { useActionState, useMemo } from "react";
 import { StaffCheckInButton } from "@/components/staff/StaffDeskActions";
 import { StatusChip } from "@/components/ui/StatusChip";
 import {
+  bedsForRoomRequest,
+  type FreeBedOption,
+} from "@/lib/arrivals-beds";
+import {
   assignStaffReservationBed,
   cancelStaffReservation,
   checkInStaffReservation,
@@ -14,10 +18,7 @@ import {
 
 const initial: StaffFormState = {};
 
-export type FreeBedOption = {
-  bedId: string;
-  label: string;
-};
+export type { FreeBedOption };
 
 export type ArrivalsNeedsBedRow = {
   id: string;
@@ -64,9 +65,14 @@ function FormFlash({ state }: { state: StaffFormState }) {
   }
   if (state.success) {
     return (
-      <p className="type-caption text-success mt-2" role="status">
-        {state.success}
-      </p>
+      <div className="mt-2" role="status">
+        <p className="type-caption text-success">{state.success}</p>
+        {state.pin ? (
+          <p className="staff-arrivals__pin-handoff mt-2">
+            Stay PIN <code className="staff-desk__pin staff-desk__pin--xl">{state.pin}</code>
+          </p>
+        ) : null}
+      </div>
     );
   }
   return null;
@@ -75,16 +81,19 @@ function FormFlash({ state }: { state: StaffFormState }) {
 function AssignBedForm({
   reservationId,
   beds,
+  roomTypeLabel,
 }: {
   reservationId: string;
   beds: FreeBedOption[];
+  roomTypeLabel: string;
 }) {
   const [state, action, pending] = useActionState(
     assignStaffReservationBed,
     initial,
   );
+  const options = bedsForRoomRequest(beds, roomTypeLabel);
 
-  if (beds.length === 0) {
+  if (options.length === 0) {
     return <p className="staff-hint">No free beds — free one on Guests.</p>;
   }
 
@@ -95,10 +104,10 @@ function AssignBedForm({
         name="bedId"
         required
         className="staff-input staff-arrivals__bed-select"
-        defaultValue={beds[0].bedId}
+        defaultValue={options[0].bedId}
         aria-label="Assign bed"
       >
-        {beds.map((b) => (
+        {options.map((b) => (
           <option key={b.bedId} value={b.bedId}>
             {b.label}
           </option>
@@ -298,7 +307,11 @@ export function StaffArrivalsBoard({
                     </p>
                   ) : null}
                 </div>
-                <AssignBedForm reservationId={row.id} beds={beds} />
+                <AssignBedForm
+                  reservationId={row.id}
+                  beds={beds}
+                  roomTypeLabel={row.roomTypeLabel}
+                />
                 <CancelReservationButton reservationId={row.id} />
               </li>
             ))}
@@ -309,14 +322,14 @@ export function StaffArrivalsBoard({
       <section className="staff-panel" aria-labelledby="lane-ready">
         <div className="staff-panel__head">
           <h2 id="lane-ready" className="staff-title">
-            Ready · PIN issued
+            Ready · bed assigned
           </h2>
           <StatusChip tone={ready.length > 0 ? "accent" : "neutral"}>
             {ready.length}
           </StatusChip>
         </div>
         {ready.length === 0 ? (
-          <p className="staff-hint">No PINs waiting for guests yet.</p>
+          <p className="staff-hint">No beds waiting for check-in yet.</p>
         ) : (
           <ul className="staff-desk__list">
             {ready.map((row) => (
@@ -331,9 +344,10 @@ export function StaffArrivalsBoard({
                   <p className="type-caption">
                     {row.roomName} · {row.bedLabel} · arrives {row.arrivalLabel}
                   </p>
-                  <p className="mt-1 type-caption">
-                    Stay PIN{" "}
-                    <code className="staff-desk__pin">{row.pin}</code>
+                  <p className="mt-1 type-caption text-text-secondary">
+                    {row.pin
+                      ? <>Stay PIN <code className="staff-desk__pin">{row.pin}</code></>
+                      : "PIN issues when you check them in"}
                   </p>
                   <p className="type-caption">{row.sourceLabel}</p>
                 </div>
@@ -364,8 +378,15 @@ export function StaffArrivalsBoard({
                 <div className="min-w-0">
                   <p className="type-body-sm font-semibold">{row.guestName}</p>
                   <p className="type-caption">
-                    {row.roomName} · {row.bedLabel} · PIN{" "}
-                    <code className="staff-desk__pin">{row.pin}</code>
+                    {row.roomName} · {row.bedLabel}
+                    {row.pin ? (
+                      <>
+                        {" "}
+                        · PIN <code className="staff-desk__pin">{row.pin}</code>
+                      </>
+                    ) : (
+                      " · PIN on check-in"
+                    )}
                   </p>
                 </div>
                 {row.reservationId ? (

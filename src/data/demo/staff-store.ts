@@ -41,6 +41,7 @@ export type HostelProfilePatch = Partial<
     | "emergencyContact"
     | "evacuationGuidance"
     | "houseOpsModules"
+    | "wheelConfig"
   >
 >;
 

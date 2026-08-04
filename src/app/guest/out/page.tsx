@@ -46,6 +46,9 @@ export default async function GuestOutPage({
   }
 
   const params = await searchParams;
+  if (params.layer === "events" || params.layer === "calendar") {
+    redirect("/guest/events");
+  }
   const initialLayer = parseLayer(params.layer);
   const initialView = params.view === "list" ? "list" : "map";
 
@@ -64,7 +67,12 @@ export default async function GuestOutPage({
       : undefined;
 
   return (
-    <GuestPageShell layout="map" hostelId={hostel.id}>
+    <GuestPageShell
+      layout="map"
+      hostelId={hostel.id}
+      stayId={stayId}
+      chapter="out"
+    >
       <OutExperience
         hostel={hostel}
         places={places}

@@ -2,20 +2,32 @@ import type { ReactNode } from "react";
 import { AmbientLights } from "@/components/guest/AmbientLights";
 import { DemoToolbar } from "@/components/demo/DemoToolbar";
 import { GuestAppearanceProvider } from "@/components/guest/GuestAppearanceProvider";
+import { GuestChapterScrollComplete } from "@/components/guest/GuestChapterScrollComplete";
 import { GuestMobileNav } from "@/components/guest/GuestMobileNav";
+import type { GuestChapter } from "@/data/demo/badge-store";
 
 export function GuestPageShell({
   children,
   showNav = true,
   layout = "default",
   hostelId = "hst_garden_mad",
+  stayId,
+  chapter,
 }: {
   children: ReactNode;
   showNav?: boolean;
   layout?: "default" | "map";
   /** Hostel for appearance tokens (colours, name, bubbles). */
   hostelId?: string;
+  /** When set with chapter, scrolling to the page bottom completes explore progress. */
+  stayId?: string;
+  chapter?: GuestChapter;
 }) {
+  const chapterBeacon =
+    stayId && chapter ? (
+      <GuestChapterScrollComplete stayId={stayId} chapter={chapter} />
+    ) : null;
+
   if (layout === "map") {
     return (
       <GuestAppearanceProvider hostelId={hostelId}>
@@ -26,6 +38,7 @@ export function GuestPageShell({
             <AmbientLights />
             <div className="guest-shell guest-shell--map relative min-h-0 flex-1">
               {children}
+              {chapterBeacon}
             </div>
           </div>
         </div>
@@ -45,6 +58,7 @@ export function GuestPageShell({
           >
             <div className="guest-shell__content px-[var(--page-pad)] pt-4">
               {children}
+              {chapterBeacon}
             </div>
           </div>
         </div>

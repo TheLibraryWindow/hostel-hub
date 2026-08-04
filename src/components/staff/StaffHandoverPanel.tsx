@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { StaffLogNewDisclosure } from "@/components/staff/StaffCollapsibleSection";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { formatRelativeTime } from "@/lib/guest";
 import {
@@ -77,6 +78,7 @@ export function StaffHandoverPanel({ notes }: { notes: HandoverNote[] }) {
 
   return (
     <div className="staff-handover">
+      <StaffLogNewDisclosure label="Log new handover note…">
       <form action={action} className="staff-handover__compose">
         <div>
           <label
@@ -132,6 +134,7 @@ export function StaffHandoverPanel({ notes }: { notes: HandoverNote[] }) {
           {pending ? "Saving…" : "Add handover note"}
         </button>
       </form>
+      </StaffLogNewDisclosure>
 
       {openNotes.length === 0 ? (
         <p className="staff-hint mt-4">
@@ -171,12 +174,14 @@ export function StaffHandoverPanel({ notes }: { notes: HandoverNote[] }) {
           </summary>
           <ul className="staff-handover__list staff-handover__list--resolved">
             {resolvedNotes.map((note) => (
-              <li key={note.id} className="staff-handover__item staff-handover__item--resolved">
+              <li
+                key={note.id}
+                className="staff-handover__item staff-handover__item--resolved"
+              >
                 <p className="type-caption text-text-muted">
                   {note.authorLabel} · {formatRelativeTime(note.createdAt)}
                 </p>
                 <p className="staff-handover__body">{note.body}</p>
-                <HandoverNoteActions note={note} />
               </li>
             ))}
           </ul>

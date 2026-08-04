@@ -111,6 +111,30 @@ export function isSameLocalDay(iso: string, now = new Date()): boolean {
   );
 }
 
+/**
+ * Chip / kicker for an event start: same day morning/afternoon → “Today”,
+ * evening → “Tonight”; otherwise the usual day+time string.
+ */
+export function sameDayEventLabel(
+  iso: string,
+  now = new Date(),
+  timeZone = "Europe/Madrid",
+): string {
+  if (!isSameLocalDay(iso, now)) return formatDayTime(iso, timeZone);
+  return new Date(iso).getHours() < 17 ? "Today" : "Tonight";
+}
+
+/** Section label when any listed events are today — prefer Tonight if any evening. */
+export function todayEventsSectionLabel(
+  startIsos: string[],
+  now = new Date(),
+): "Tonight" | "Today" | null {
+  const sameDay = startIsos.filter((iso) => isSameLocalDay(iso, now));
+  if (sameDay.length === 0) return null;
+  if (sameDay.some((iso) => new Date(iso).getHours() >= 17)) return "Tonight";
+  return "Today";
+}
+
 /** Friday noon through Sunday night of the current / imminent weekend (local time). */
 export function isThisWeekend(iso: string, now = new Date()): boolean {
   const eventDate = new Date(iso);

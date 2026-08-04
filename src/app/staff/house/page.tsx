@@ -1,23 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  StaffBedTurnPanel,
-  StaffDailyClosePanel,
-  StaffFaultPanel,
-  StaffGuestRequestPanel,
-  StaffIncidentPanel,
-  StaffLostFoundPanel,
-} from "@/components/staff/StaffHouseOpsPanels";
 import { StaffHeadingWithInfo } from "@/components/staff/StaffInfoTip";
-import { StaffPageShell } from "@/components/staff/StaffPageShell";
-import { StatusChip } from "@/components/ui/StatusChip";
 import {
-  beds as allBeds,
-  rooms as allRooms,
-} from "@/data/demo/seed";
+  StaffHouseOpsShell,
+  type HouseOpsPanelData,
+  type HouseOpsSectionMeta,
+} from "@/components/staff/StaffHouseOpsShell";
+import { StaffPageShell } from "@/components/staff/StaffPageShell";
+import { beds as allBeds, rooms as allRooms } from "@/data/demo/seed";
 import {
   buildDailyCloseDraft,
-  countOpenHouseOps,
   listBedTurns,
   listDailyCloseSnapshots,
   listFaultTickets,
@@ -25,7 +17,10 @@ import {
   listIncidentReports,
   listLostFoundItems,
 } from "@/data/demo/house-ops-store";
-import { getStaffHostel } from "@/data/demo/staff-store";
+import {
+  getStaffHostel,
+  listHandoverNotes,
+} from "@/data/demo/staff-store";
 import {
   hasHouseFloorModules,
   resolveHouseOpsModules,
@@ -45,6 +40,8 @@ export default async function StaffHousePage() {
   if (!hostel) redirect("/staff/access");
 
   const modules = resolveHouseOpsModules(hostel);
+  const showHandover =
+    modules.shiftHandover && hasStaffCapability(session.role, "handover");
   const showFaults =
     modules.faultTickets && hasStaffCapability(session.role, "faultTickets");
   const showTurns =
@@ -59,8 +56,9 @@ export default async function StaffHousePage() {
   const showDailyClose =
     modules.dailyClose && hasStaffCapability(session.role, "dailyClose");
   const showHouseNav =
-    hasHouseFloorModules(modules) &&
-    (showFaults ||
+    (showHandover || hasHouseFloorModules(modules)) &&
+    (showHandover ||
+      showFaults ||
       showTurns ||
       showLostFound ||
       showRequests ||
@@ -68,6 +66,7 @@ export default async function StaffHousePage() {
       showDailyClose);
   const canAdmin = hasStaffCapability(session.role, "admin");
 
+  const handoverNotes = showHandover ? listHandoverNotes(hostel.id) : [];
   const tickets = showFaults ? listFaultTickets(hostel.id) : [];
   const turns = showTurns ? listBedTurns(hostel.id) : [];
   const lostFound = showLostFound ? listLostFoundItems(hostel.id) : [];
@@ -77,7 +76,6 @@ export default async function StaffHousePage() {
   const closeSnapshots = showDailyClose
     ? listDailyCloseSnapshots(hostel.id)
     : [];
-  const counts = countOpenHouseOps(hostel.id, modules);
 
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostel.id);
   const roomIds = new Set(hostelRooms.map((r) => r.id));
@@ -93,6 +91,7 @@ export default async function StaffHousePage() {
       };
     });
 
+  const openHandover = handoverNotes.filter((n) => !n.resolved).length;
   const openFaults = tickets.filter((t) => t.status !== "done").length;
   const activeTurns = turns.filter((t) => t.status !== "ready").length;
   const foundItems = lostFound.filter((i) => i.status === "found").length;
@@ -108,20 +107,108 @@ export default async function StaffHousePage() {
       closeSnapshots.some((s) => s.dateKey === closeDraft.dateKey),
   );
 
-  const metricBits: string[] = [];
-  if (showFaults) metricBits.push(`${counts.openFaults} faults`);
-  if (showTurns) metricBits.push(`${counts.dirtyOrCleaning} turns`);
-  if (showLostFound) metricBits.push(`${counts.foundItems} found`);
+  const sections: HouseOpsSectionMeta[] = [];
+
+  if (showHandover) {
+    sections.push({
+      id: "handover",
+      title: "Shift handover",
+      metricLabel: "Handover",
+      metricValue: String(openHandover),
+      hasOpenWork: openHandover > 0,
+      chipTone: openHandover > 0 ? "warning" : "success",
+      chipText: openHandover > 0 ? `${openHandover} open` : "Clear",
+    });
+  }
+  if (showFaults) {
+    sections.push({
+      id: "faults",
+      title: "Fault / repair",
+      metricLabel: "Faults",
+      metricValue: String(openFaults),
+      hasOpenWork: openFaults > 0,
+      chipTone: openFaults > 0 ? "warning" : "success",
+      chipText: openFaults > 0 ? `${openFaults} open` : "Clear",
+    });
+  }
+  if (showTurns) {
+    sections.push({
+      id: "turns",
+      title: "Bed turns",
+      metricLabel: "Turns",
+      metricValue: String(activeTurns),
+      hasOpenWork: activeTurns > 0,
+      chipTone: activeTurns > 0 ? "warning" : "success",
+      chipText: activeTurns > 0 ? `${activeTurns} active` : "Clear",
+    });
+  }
+  if (showLostFound) {
+    sections.push({
+      id: "lost",
+      title: "Lost & found",
+      metricLabel: "L&F",
+      metricValue: String(foundItems),
+      hasOpenWork: foundItems > 0,
+      chipTone: foundItems > 0 ? "warning" : "success",
+      chipText: foundItems > 0 ? `${foundItems} found` : "Clear",
+    });
+  }
   if (showRequests) {
-    metricBits.push(
-      modules.guestRequestApproval
-        ? `${counts.pendingApprovals} pending`
-        : `${counts.openRequests} requests`,
-    );
+    const reqCount = modules.guestRequestApproval
+      ? pendingApprovals
+      : openRequests;
+    sections.push({
+      id: "requests",
+      title: "Guest requests",
+      metricLabel: modules.guestRequestApproval ? "Pending" : "Requests",
+      metricValue: String(reqCount),
+      hasOpenWork: reqCount > 0,
+      chipTone: reqCount > 0 ? "warning" : "success",
+      chipText: modules.guestRequestApproval
+        ? reqCount > 0
+          ? `${reqCount} pending`
+          : "Clear"
+        : reqCount > 0
+          ? `${reqCount} open`
+          : "Clear",
+    });
   }
   if (showIncidents) {
-    metricBits.push(`${counts.openIncidents} incidents`);
+    sections.push({
+      id: "incidents",
+      title: "Incident reports",
+      metricLabel: "Incidents",
+      metricValue: String(openIncidents),
+      hasOpenWork: openIncidents > 0,
+      chipTone: openIncidents > 0 ? "warning" : "success",
+      chipText: openIncidents > 0 ? `${openIncidents} open` : "Clear",
+    });
   }
+  if (showDailyClose && closeDraft) {
+    sections.push({
+      id: "close",
+      title: "End-of-day close",
+      metricLabel: "Day close",
+      metricValue: todayClosed ? "Done" : "—",
+      hasOpenWork: !todayClosed,
+      chipTone: todayClosed ? "success" : "neutral",
+      chipText: todayClosed ? "Closed today" : "Open",
+    });
+  }
+
+  const panelData: HouseOpsPanelData = {
+    handoverNotes,
+    tickets,
+    turns,
+    beds,
+    lostFound,
+    requests,
+    requireApproval: modules.guestRequestApproval,
+    incidents,
+    closeDraft,
+    closeSnapshots,
+    todayClosed,
+  };
 
   return (
     <StaffPageShell
@@ -136,25 +223,18 @@ export default async function StaffHousePage() {
             as="h1"
             titleClassName="staff-page-title"
             title="House ops"
-            info="Day-to-day house work for the modules this hostel has enabled — filtered to what your staff role can run."
+            info="One queue at a time. Tap a count to open it — remembered for this staff role on this device."
           />
-          <nav className="staff-ops__btn-row staff-desk__jumps" aria-label="Quick links">
-            {hasStaffCapability(session.role, "roster") ? (
+          {hasStaffCapability(session.role, "roster") ? (
+            <nav
+              className="staff-ops__btn-row staff-desk__jumps"
+              aria-label="Quick links"
+            >
               <Link href="/staff" className="staff-ops__ghost">
                 Back to desk
               </Link>
-            ) : null}
-            {canAdmin ? (
-              <Link href="/staff/admin/modules" className="staff-ops__ghost">
-                Modules
-              </Link>
-            ) : null}
-            {hasStaffCapability(session.role, "roster") ? (
-              <Link href="/staff/guests" className="staff-ops__ghost">
-                Roster
-              </Link>
-            ) : null}
-          </nav>
+            </nav>
+          ) : null}
         </header>
 
         {!showHouseNav ? (
@@ -162,7 +242,7 @@ export default async function StaffHousePage() {
             <StaffHeadingWithInfo
               id="house-empty"
               title="No House modules on"
-              info="This hostel has turned off fault tickets, bed turns, lost & found, guest requests, incidents, and daily close — or your role can’t open them."
+              info="This hostel has turned off house queues — or your role can’t open them."
             />
             <p className="mt-3 type-body-sm text-text-secondary">
               Enable the queues you use under Admin — staff only see what this
@@ -177,237 +257,12 @@ export default async function StaffHousePage() {
             ) : null}
           </section>
         ) : (
-          <>
-            <section className="staff-desk__metrics" aria-label="House at a glance">
-              {showFaults ? (
-                <div className="staff-desk__metric staff-desk__metric--attention">
-                  <p className="staff-kicker">Faults</p>
-                  <p className="staff-desk__metric-value">{openFaults}</p>
-                  <p className="type-caption">Open or in progress</p>
-                </div>
-              ) : null}
-              {showTurns ? (
-                <div className="staff-desk__metric">
-                  <p className="staff-kicker">Turns</p>
-                  <p className="staff-desk__metric-value">{activeTurns}</p>
-                  <p className="type-caption">Dirty or cleaning</p>
-                </div>
-              ) : null}
-              {showLostFound ? (
-                <div className="staff-desk__metric">
-                  <p className="staff-kicker">Lost &amp; found</p>
-                  <p className="staff-desk__metric-value">{foundItems}</p>
-                  <p className="type-caption">Waiting to be claimed</p>
-                </div>
-              ) : null}
-              {showRequests ? (
-                <div className="staff-desk__metric">
-                  <p className="staff-kicker">
-                    {modules.guestRequestApproval ? "Pending" : "Requests"}
-                  </p>
-                  <p className="staff-desk__metric-value">
-                    {modules.guestRequestApproval
-                      ? pendingApprovals
-                      : openRequests}
-                  </p>
-                  <p className="type-caption">
-                    {modules.guestRequestApproval
-                      ? "Awaiting Approve / Decline"
-                      : "Open or approved"}
-                  </p>
-                </div>
-              ) : null}
-              {showIncidents ? (
-                <div className="staff-desk__metric">
-                  <p className="staff-kicker">Incidents</p>
-                  <p className="staff-desk__metric-value">{openIncidents}</p>
-                  <p className="type-caption">Open or reviewed</p>
-                </div>
-              ) : null}
-              {showDailyClose ? (
-                <div className="staff-desk__metric">
-                  <p className="staff-kicker">Day close</p>
-                  <p className="staff-desk__metric-value">
-                    {todayClosed ? "Done" : "—"}
-                  </p>
-                  <p className="type-caption">
-                    {todayClosed
-                      ? `Saved for ${closeDraft?.dateKey}`
-                      : "Not closed yet today"}
-                  </p>
-                </div>
-              ) : null}
-            </section>
-
-            <section className="staff-desk__zone" aria-labelledby="house-ops-zone">
-              <div className="staff-desk__zone-head">
-                <StaffHeadingWithInfo
-                  id="house-ops-zone"
-                  as="h2"
-                  titleClassName="staff-desk__zone-title"
-                  title="On the floor"
-                  info={
-                    metricBits.length > 0
-                      ? `${metricBits.join(" · ")} — sticky-note killers for the desk.`
-                      : "Enable modules under Admin to fill this floor."
-                  }
-                />
-              </div>
-
-              <div className="staff-desk staff-desk--house">
-                {showFaults ? (
-                  <section
-                    className="staff-panel staff-desk__house-faults"
-                    aria-labelledby="house-faults"
-                  >
-                    <div className="staff-panel__head">
-                      <StaffHeadingWithInfo
-                        id="house-faults"
-                        title="Fault / repair"
-                        info="Report issues, set severity, move open → in progress → done. Guests can also file from House when guest reporting is on."
-                        after={
-                          openFaults > 0 ? (
-                            <StatusChip tone="warning">{openFaults} open</StatusChip>
-                          ) : (
-                            <StatusChip tone="success">Clear</StatusChip>
-                          )
-                        }
-                      />
-                    </div>
-                    <StaffFaultPanel tickets={tickets} />
-                  </section>
-                ) : null}
-
-                {showTurns ? (
-                  <section
-                    className="staff-panel staff-desk__house-turns"
-                    aria-labelledby="house-turns"
-                  >
-                    <div className="staff-panel__head">
-                      <StaffHeadingWithInfo
-                        id="house-turns"
-                        title="Bed turns"
-                        info="Dirty → cleaning → ready. Departures leaving today spawn clean work from the roster."
-                        after={
-                          activeTurns > 0 ? (
-                            <StatusChip tone="warning">{activeTurns} active</StatusChip>
-                          ) : (
-                            <StatusChip tone="success">Clear</StatusChip>
-                          )
-                        }
-                      />
-                    </div>
-                    <StaffBedTurnPanel turns={turns} beds={beds} />
-                  </section>
-                ) : null}
-
-                {showLostFound ? (
-                  <section className="staff-panel" aria-labelledby="house-lost">
-                    <div className="staff-panel__head">
-                      <StaffHeadingWithInfo
-                        id="house-lost"
-                        title="Lost & found"
-                        info="Log items when they turn up; mark claimed or disposed. Beats sticky notes on the counter."
-                        after={
-                          foundItems > 0 ? (
-                            <StatusChip tone="warning">{foundItems} found</StatusChip>
-                          ) : (
-                            <StatusChip tone="success">Clear</StatusChip>
-                          )
-                        }
-                      />
-                    </div>
-                    <StaffLostFoundPanel items={lostFound} />
-                  </section>
-                ) : null}
-
-                {showRequests ? (
-                  <section className="staff-panel" aria-labelledby="house-requests">
-                    <div className="staff-panel__head">
-                      <StaffHeadingWithInfo
-                        id="house-requests"
-                        title="Guest requests"
-                        info={
-                          modules.guestRequestApproval
-                            ? "Guest submissions land pending — desk Approves or Declines. Then mark done when finished."
-                            : "Late checkout, room moves, towels — open → approve / decline → done."
-                        }
-                        after={
-                          modules.guestRequestApproval && pendingApprovals > 0 ? (
-                            <StatusChip tone="warning">
-                              {pendingApprovals} pending
-                            </StatusChip>
-                          ) : openRequests > 0 ? (
-                            <StatusChip tone="warning">
-                              {openRequests} open
-                            </StatusChip>
-                          ) : (
-                            <StatusChip tone="success">Clear</StatusChip>
-                          )
-                        }
-                      />
-                    </div>
-                    <StaffGuestRequestPanel
-                      requests={requests}
-                      requireApproval={modules.guestRequestApproval}
-                    />
-                  </section>
-                ) : null}
-
-                {showIncidents ? (
-                  <section
-                    className="staff-panel"
-                    aria-labelledby="house-incidents"
-                  >
-                    <div className="staff-panel__head">
-                      <StaffHeadingWithInfo
-                        id="house-incidents"
-                        title="Incident reports"
-                        info="Staff-only log — injury, theft, conflict, medical. Open → reviewed → closed. Never shown to guests."
-                        after={
-                          openIncidents > 0 ? (
-                            <StatusChip tone="warning">
-                              {openIncidents} open
-                            </StatusChip>
-                          ) : (
-                            <StatusChip tone="success">Clear</StatusChip>
-                          )
-                        }
-                      />
-                    </div>
-                    <StaffIncidentPanel incidents={incidents} />
-                  </section>
-                ) : null}
-
-                {showDailyClose && closeDraft ? (
-                  <section
-                    className="staff-panel"
-                    aria-labelledby="house-daily-close"
-                  >
-                    <div className="staff-panel__head">
-                      <StaffHeadingWithInfo
-                        id="house-daily-close"
-                        title="End-of-day close"
-                        info="Closing ritual: freeze occupancy, open faults, pending requests, open incidents, and pinned handover notes into a dated snapshot."
-                        after={
-                          todayClosed ? (
-                            <StatusChip tone="success">Closed today</StatusChip>
-                          ) : (
-                            <StatusChip tone="neutral">Open</StatusChip>
-                          )
-                        }
-                      />
-                    </div>
-                    <StaffDailyClosePanel
-                      draft={closeDraft}
-                      snapshots={closeSnapshots}
-                      todayClosed={todayClosed}
-                    />
-                  </section>
-                ) : null}
-              </div>
-            </section>
-          </>
+          <StaffHouseOpsShell
+            hostelId={hostel.id}
+            staffRole={session.role}
+            sections={sections}
+            panelData={panelData}
+          />
         )}
       </main>
     </StaffPageShell>

@@ -3,6 +3,7 @@ import { StaffAppearanceForm } from "@/components/staff/StaffAppearanceForm";
 import { StaffHeadingWithInfo } from "@/components/staff/StaffInfoTip";
 import { getStaffHostel } from "@/data/demo/staff-store";
 import { getStaffHostelId } from "@/lib/staff-actions";
+import { resolveWheelSlices } from "@/lib/wheel-config";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -25,7 +26,10 @@ export default async function StaffAdminAppearancePage() {
           info="Colours, guest display name, and what guests see on House and You. Changes apply instantly in this demo."
         />
       </header>
-      <StaffAppearanceForm hostelId={hostel.id} />
+      <StaffAppearanceForm
+        hostelId={hostel.id}
+        wheelSlices={resolveWheelSlices(hostel)}
+      />
     </div>
   );
 }

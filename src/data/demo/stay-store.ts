@@ -17,26 +17,36 @@ export function findLiveStayByAccess(
   hostelId: string,
   pin: string,
 ): Stay | null {
+  const trimmed = pin.trim();
+  if (!/^\d{6}$/.test(trimmed)) return null;
   const now = new Date();
   return (
     listLiveStays().find(
       (s) =>
         s.hostelId === hostelId &&
-        s.demoPin === pin.trim() &&
+        s.demoPin === trimmed &&
         new Date(s.accessExpiresAt) > now &&
         s.status !== "checked-out",
     ) ?? null
   );
 }
 
+/**
+ * Desk check-in unlocks the guest app. If the stay was created with a deferred
+ * PIN (Arrivals assign), the PIN is minted here — reception hands it over live.
+ */
 export function checkInStay(stayId: string, now = new Date()): Stay | null {
   return updateState((state) => {
     const current = state.stays[stayId];
     if (!current) return null;
     if (current.status === "checked-out") return null;
 
+    const needsPin = !/^\d{6}$/.test(current.demoPin);
     const next: Stay = {
       ...current,
+      demoPin: needsPin
+        ? pickUniqueStayPin(state, current.hostelId)
+        : current.demoPin,
       status: "checked-in",
       checkIn: now.toISOString(),
     };
@@ -115,6 +125,11 @@ export function createStay(input: {
   checkIn: string;
   checkOut: string;
   status?: Stay["status"];
+  /**
+   * When true, PIN is blank until check-in — matches the sales story
+   * “credentials only when they arrive”.
+   */
+  deferPin?: boolean;
 }): { stay: Stay; traveller: Traveller } {
   return updateState((state) => {
     const stamp = Date.now().toString(36);
@@ -142,13 +157,20 @@ export function createStay(input: {
       checkIn: input.checkIn,
       checkOut: input.checkOut,
       status: input.status ?? "upcoming",
-      demoPin: pickUniqueStayPin(state, input.hostelId),
+      demoPin: input.deferPin
+        ? ""
+        : pickUniqueStayPin(state, input.hostelId),
       accessExpiresAt,
     };
     state.stays[stayId] = stay;
 
     return { stay, traveller };
   });
+}
+
+/** True when reception can show / hand over a stay PIN. */
+export function hasIssuedStayPin(stay: Stay): boolean {
+  return /^\d{6}$/.test(stay.demoPin);
 }
 
 /** Ends a stay's access immediately — e.g. revoking an issued invite. */

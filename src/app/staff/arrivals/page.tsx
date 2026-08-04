@@ -85,7 +85,7 @@ export default async function StaffArrivalsPage() {
       sourceLabel: reservationSourceLabel(r.source),
       roomName: room.name,
       bedLabel: bed.label,
-      pin: stay.demoPin,
+      pin: stay.demoPin || "",
       arrivalLabel: formatStayDate(r.arrivalAt),
       isSimulation: r.isSimulation,
       reservationId: r.id,
@@ -112,7 +112,7 @@ export default async function StaffArrivalsPage() {
         sourceLabel: "Issued stay",
         roomName: room.name,
         bedLabel: bed.label,
-        pin: stay.demoPin,
+        pin: stay.demoPin || "",
         arrivalLabel: formatStayDate(stay.checkIn),
         stayId: stay.id,
       },
@@ -125,6 +125,9 @@ export default async function StaffArrivalsPage() {
     if (!stay) return false;
     return isSameLocalDay(stay.checkIn, now) || new Date(stay.checkIn) <= now;
   });
+  const arrivingIds = new Set(arrivingNow.map((r) => r.stayId));
+  /** Ready lane: PIN issued but not also in Arriving now (avoid duplicate cards). */
+  const readyWaiting = ready.filter((row) => !arrivingIds.has(row.stayId));
 
   return (
     <StaffPageShell
@@ -137,9 +140,9 @@ export default async function StaffArrivalsPage() {
           <p className="staff-kicker">Staff desk · Arrivals</p>
           <h1 className="staff-page-title">Bookings → bed → check-in</h1>
           <p className="staff-lead">
-            OTA and phone bookings land here without a bed. Assign a bed to
-            issue a PIN, then check them in to unlock the guest app. Check out
-            on Guests frees the bed for the next assign. No live Booking.com
+            OTA and phone bookings land here without a bed. Assign a bed, then
+            check them in to issue the stay PIN and unlock the guest app. Check
+            out on Guests frees the bed for the next assign. No live Booking.com
             connection — imports are labelled Simulation.
             {pgArrivals
               ? " Bookings and beds are stored in Postgres (Phase 1); stay PINs still use the live-db dual-run."
@@ -162,7 +165,7 @@ export default async function StaffArrivalsPage() {
         <div className="mt-6">
           <StaffArrivalsBoard
             needsBed={needsBed}
-            ready={ready}
+            ready={readyWaiting}
             arrivingNow={arrivingNow}
             beds={freeBeds}
           />

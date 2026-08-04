@@ -45,15 +45,15 @@ export default function HomePage() {
 
       <section className="landing-hero relative isolate overflow-hidden text-text-inverse">
         <Image
-          src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=2000&q=80"
-          alt="Travellers gathering in a warm hostel courtyard at golden hour"
+          src="https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=2400&q=80"
+          alt="Madrid city street at dusk — warm lights along Gran Vía"
           fill
           priority
-          className="object-cover animate-hero-drift"
+          className="object-cover object-[center_42%] animate-hero-drift"
           sizes="100vw"
         />
         <div
-          className="absolute inset-0 bg-[linear-gradient(115deg,rgba(8,36,42,0.9)_0%,rgba(8,36,42,0.58)_45%,rgba(8,36,42,0.32)_72%,rgba(15,58,66,0.5)_100%)]"
+          className="absolute inset-0 bg-[linear-gradient(115deg,rgba(8,36,42,0.92)_0%,rgba(8,36,42,0.72)_42%,rgba(8,36,42,0.45)_70%,rgba(15,58,66,0.55)_100%)]"
           aria-hidden
         />
         <div className="hh-grain absolute inset-0 opacity-40" aria-hidden />
@@ -76,90 +76,93 @@ export default function HomePage() {
               Reception
             </Link>
             <Link
-              href="/guest/access"
+              href="/demo"
               className="bg-accent-primary px-4 py-2.5 font-semibold text-text-on-accent transition-colors hover:bg-accent-primary-hover"
               style={{ borderRadius: "var(--radius-control)" }}
             >
-              Try guest demo
+              Watch sales demo
             </Link>
           </nav>
         </header>
 
-        <div className="relative z-10 mx-auto flex min-h-[calc(100dvh-5.5rem)] w-full max-w-6xl flex-col justify-end gap-10 px-5 pb-12 pt-16 sm:px-8 sm:pb-16 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl">
-            <p className="brand-mark animate-fade-rise text-text-inverse">
-              HostelHub
-            </p>
-            <h1 className="mt-4 animate-fade-rise animate-delay-1 type-hero text-text-inverse">
-              Everything your guests need after booking — in one place.
-            </h1>
-            <p className="mt-4 max-w-md animate-fade-rise animate-delay-2 type-body text-text-inverse/80">
-              Give arriving travellers a digital welcome pack: Wi‑Fi, stay notes,
-              events and a calm way to find each other. Reception answers fewer of
-              the same questions.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3 animate-fade-rise animate-delay-3">
-              <Link
-                href="/guest/access"
-                className="bg-accent-primary px-5 py-3.5 font-semibold text-text-on-accent transition-transform hover:translate-y-[-1px] hover:bg-accent-primary-hover"
-                style={{ borderRadius: "var(--radius-control)" }}
-              >
-                Open the guest demo
-              </Link>
-              <Link
-                href="/staff/access"
-                className="border border-text-inverse/35 bg-text-inverse/10 px-5 py-3.5 font-medium text-text-inverse backdrop-blur-sm transition-colors hover:bg-text-inverse/18"
-                style={{ borderRadius: "var(--radius-control)" }}
-              >
-                Reception desk
-              </Link>
-            </div>
-            <p className="mt-5 animate-fade-rise animate-delay-4 type-caption text-text-inverse/65">
-              Demo · code{" "}
-              <strong className="text-text-inverse">{DEMO_HOSTEL_CODE}</strong>
-              {" · "}PIN{" "}
-              <strong className="text-text-inverse">{DEMO_STAY_PIN}</strong>
-              {" · "}or tap{" "}
-              <strong className="text-text-inverse">Open the demo stay</strong>
-            </p>
-          </div>
+        <div className="landing-hero__stage">
+          <p className="brand-mark animate-fade-rise text-text-inverse">
+            HostelHub
+          </p>
 
-          <aside
-            className="landing-preview animate-fade-rise animate-delay-3 w-full max-w-sm shrink-0"
-            aria-label="Guest experience preview"
-          >
-            <p className="type-label text-accent-peach/90">Guest phone</p>
-            <div className="landing-preview__frame mt-3">
-              <p className="type-caption text-text-muted">House</p>
-              <p className="mt-2 font-[family-name:var(--font-syne)] text-xl font-bold tracking-tight text-text-primary">
-                Good afternoon, Maya.
+          <div className="landing-hero__split">
+            <div className="landing-hero__copy">
+              <h1 className="animate-fade-rise animate-delay-1 type-hero text-text-inverse">
+                Everything your guests need after booking — in one place.
+              </h1>
+              <p className="mt-4 max-w-md animate-fade-rise animate-delay-2 type-body text-text-inverse/80">
+                Give arriving travellers a digital welcome pack: Wi‑Fi, stay
+                notes, events and a calm way to find each other. Reception
+                answers fewer of the same questions.
               </p>
-              <p className="mt-1 type-body-sm text-text-secondary">
-                The Garden Hostel · Malasaña · 3 nights left
+              <div className="mt-8 flex flex-wrap gap-3 animate-fade-rise animate-delay-3">
+                <Link
+                  href="/demo"
+                  className="bg-accent-primary px-5 py-3.5 font-semibold text-text-on-accent transition-transform hover:translate-y-[-1px] hover:bg-accent-primary-hover"
+                  style={{ borderRadius: "var(--radius-control)" }}
+                >
+                  Watch the sales demo
+                </Link>
+                <Link
+                  href="/staff/access"
+                  className="border border-text-inverse/35 bg-text-inverse/10 px-5 py-3.5 font-medium text-text-inverse backdrop-blur-sm transition-colors hover:bg-text-inverse/18"
+                  style={{ borderRadius: "var(--radius-control)" }}
+                >
+                  Reception desk
+                </Link>
+              </div>
+              <p className="mt-5 animate-fade-rise animate-delay-4 type-caption text-text-inverse/65">
+                Madrid demo · code{" "}
+                <strong className="text-text-inverse">{DEMO_HOSTEL_CODE}</strong>
+                {" · "}PIN{" "}
+                <strong className="text-text-inverse">{DEMO_STAY_PIN}</strong>
               </p>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <div className="landing-preview__chip landing-preview__chip--jade">
-                  <p className="type-label">Wi‑Fi</p>
-                  <p className="mt-1 type-body-sm font-medium">GardenHostel-Guest</p>
-                  <p className="mt-0.5 type-caption">Tap to copy</p>
-                </div>
-                <div className="landing-preview__chip landing-preview__chip--mist">
-                  <p className="type-label">Reception</p>
-                  <p className="mt-1 type-body-sm font-medium">08:00–23:00</p>
-                  <p className="mt-0.5 type-caption">Call desk</p>
-                </div>
-              </div>
-              <div className="landing-preview__event mt-3">
-                <p className="type-label text-accent-peach/90">Next out</p>
-                <p className="mt-1 type-body-sm font-medium text-text-inverse">
-                  Hostel family dinner
-                </p>
-                <p className="mt-0.5 type-caption text-text-inverse/70">
-                  Tonight · €12 · courtyard
-                </p>
-              </div>
             </div>
-          </aside>
+
+            <aside
+              className="landing-preview animate-fade-rise animate-delay-3"
+              aria-label="Guest experience preview"
+            >
+              <p className="type-label text-accent-peach/90">Guest phone</p>
+              <div className="landing-preview__frame mt-3">
+                <p className="type-caption text-text-muted">House</p>
+                <p className="mt-2 font-[family-name:var(--font-syne)] text-xl font-bold tracking-tight text-text-primary">
+                  Good afternoon, Maya.
+                </p>
+                <p className="mt-1 type-body-sm text-text-secondary">
+                  The Garden Hostel · Malasaña · 3 nights left
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="landing-preview__chip landing-preview__chip--jade">
+                    <p className="type-label">Wi‑Fi</p>
+                    <p className="mt-1 type-body-sm font-medium">
+                      GardenHostel-Guest
+                    </p>
+                    <p className="mt-0.5 type-caption">Tap to copy</p>
+                  </div>
+                  <div className="landing-preview__chip landing-preview__chip--mist">
+                    <p className="type-label">Reception</p>
+                    <p className="mt-1 type-body-sm font-medium">08:00–23:00</p>
+                    <p className="mt-0.5 type-caption">Call desk</p>
+                  </div>
+                </div>
+                <div className="landing-preview__event mt-3">
+                  <p className="type-label text-accent-peach/90">Next out</p>
+                  <p className="mt-1 type-body-sm font-medium text-text-inverse">
+                    Hostel family dinner
+                  </p>
+                  <p className="mt-0.5 type-caption text-text-inverse/70">
+                    Tonight · €12 · courtyard
+                  </p>
+                </div>
+              </div>
+            </aside>
+          </div>
         </div>
       </section>
 

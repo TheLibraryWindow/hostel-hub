@@ -10,6 +10,7 @@ import {
   cancelReservationLive,
   checkInReservationLive,
   createReservationLive,
+  findReservationByTripTokenLive,
   getInventoryLive,
   getReservationLive,
   importMockBookingArrivalsLive,
@@ -22,6 +23,7 @@ import {
   cancelReservationPg,
   checkInReservationPg,
   createReservationPg,
+  findReservationByTripTokenPg,
   getReservationPg,
   importMockBookingArrivalsPg,
   listFreeBedsPg,
@@ -99,9 +101,18 @@ export async function createReservation(input: {
   externalId?: string | null;
   notes?: string;
   isSimulation?: boolean;
+  tripToken?: string;
+  guestEmail?: string;
 }): Promise<Reservation> {
   if (usePgArrivals()) return createReservationPg(input);
   return createReservationLive(input);
+}
+
+export async function findReservationByTripToken(
+  token: string,
+): Promise<Reservation | null> {
+  if (usePgArrivals()) return findReservationByTripTokenPg(token);
+  return findReservationByTripTokenLive(token);
 }
 
 export async function importMockBookingArrivals(hostelId: string): Promise<{
@@ -137,7 +148,7 @@ export async function assignReservationBed(
 
 export async function checkInReservation(
   reservationId: string,
-): Promise<Reservation | null> {
+): Promise<{ reservation: Reservation; pin: string } | null> {
   if (usePgArrivals()) return checkInReservationPg(reservationId);
   return checkInReservationLive(reservationId);
 }
@@ -153,7 +164,13 @@ export async function markReservationCheckedInByStay(
 }
 
 export async function listFreeBedsForHostel(hostelId: string): Promise<
-  { bedId: string; label: string; roomId: string; roomName: string }[]
+  {
+    bedId: string;
+    label: string;
+    roomId: string;
+    roomName: string;
+    roomType: import("@/lib/types").Room["type"];
+  }[]
 > {
   if (usePgArrivals()) {
     return listFreeBedsPg(hostelId, occupiedBedIdsForHostel(hostelId));
@@ -187,7 +204,7 @@ export function reservationStatusLabel(status: ReservationStatus): string {
     case "expected":
       return "Needs bed";
     case "assigned":
-      return "PIN ready";
+      return "Bed assigned";
     case "checked_in":
       return "Checked in";
     case "cancelled":

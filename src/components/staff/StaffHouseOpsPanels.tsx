@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { StaffLogNewDisclosure } from "@/components/staff/StaffCollapsibleSection";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { formatRelativeTime } from "@/lib/guest";
 import {
@@ -21,33 +22,17 @@ import {
 import type {
   BedTurn,
   DailyCloseSnapshot,
-  FaultSeverity,
   FaultStatus,
   FaultTicket,
   GuestRequest,
   GuestRequestKind,
   IncidentCategory,
   IncidentReport,
-  IncidentSeverity,
   IncidentStatus,
   LostFoundItem,
 } from "@/lib/types";
 
 const initial: StaffFormState = {};
-
-function severityTone(
-  severity: FaultSeverity,
-): "neutral" | "warning" | "info" | "accent" {
-  switch (severity) {
-    case "urgent":
-    case "high":
-      return "warning";
-    case "medium":
-      return "accent";
-    default:
-      return "neutral";
-  }
-}
 
 function faultStatusTone(
   status: FaultStatus,
@@ -92,43 +77,25 @@ function FaultTicketActions({ ticket }: { ticket: FaultTicket }) {
 
   return (
     <div className="staff-house__item-actions">
-      <form action={statusAction} className="staff-house__chip-row">
+      <form action={statusAction}>
         <input type="hidden" name="ticketId" value={ticket.id} />
-        {ticket.status !== "open" ? (
-          <button
-            type="submit"
-            name="status"
-            value="open"
-            disabled={statusPending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Open
-          </button>
-        ) : null}
-        {ticket.status !== "in-progress" ? (
-          <button
-            type="submit"
-            name="status"
-            value="in-progress"
-            disabled={statusPending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            In progress
-          </button>
-        ) : null}
-        {ticket.status !== "done" ? (
-          <button
-            type="submit"
-            name="status"
-            value="done"
-            disabled={statusPending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Done
-          </button>
-        ) : null}
+        <label className="sr-only" htmlFor={`fault-status-${ticket.id}`}>
+          Status
+        </label>
+        <select
+          id={`fault-status-${ticket.id}`}
+          name="status"
+          defaultValue={ticket.status}
+          disabled={statusPending}
+          className="staff-house__select"
+          onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        >
+          <option value="open">Open</option>
+          <option value="in-progress">In progress</option>
+          <option value="done">Done</option>
+        </select>
       </form>
-      <form action={sevAction} className="staff-house__sev">
+      <form action={sevAction}>
         <input type="hidden" name="ticketId" value={ticket.id} />
         <label className="sr-only" htmlFor={`sev-${ticket.id}`}>
           Severity
@@ -166,6 +133,7 @@ export function StaffFaultPanel({ tickets }: { tickets: FaultTicket[] }) {
 
   return (
     <div className="staff-house">
+      <StaffLogNewDisclosure label="Log new fault…">
       <form action={action} className="staff-handover__compose">
         <div>
           <label htmlFor="fault-title" className="type-label text-text-muted">
@@ -236,6 +204,7 @@ export function StaffFaultPanel({ tickets }: { tickets: FaultTicket[] }) {
           {pending ? "Saving…" : "Open fault ticket"}
         </button>
       </form>
+      </StaffLogNewDisclosure>
 
       {open.length === 0 ? (
         <p className="staff-hint mt-4">No open faults — house is clear.</p>
@@ -248,11 +217,9 @@ export function StaffFaultPanel({ tickets }: { tickets: FaultTicket[] }) {
                   <StatusChip tone={faultStatusTone(ticket.status)}>
                     {ticket.status === "in-progress" ? "In progress" : "Open"}
                   </StatusChip>
-                  <StatusChip tone={severityTone(ticket.severity)}>
-                    {ticket.severity}
-                  </StatusChip>
                   <span className="type-caption text-text-muted">
-                    {ticket.reportedBy} · {formatRelativeTime(ticket.updatedAt)}
+                    {ticket.severity} · {ticket.reportedBy} ·{" "}
+                    {formatRelativeTime(ticket.updatedAt)}
                   </span>
                 </div>
               </div>
@@ -260,9 +227,11 @@ export function StaffFaultPanel({ tickets }: { tickets: FaultTicket[] }) {
                 {ticket.title}
               </p>
               <p className="staff-handover__body mt-1">{ticket.detail}</p>
-              <p className="mt-1 type-caption text-text-muted">
-                {ticket.location}
-              </p>
+              {ticket.location ? (
+                <p className="mt-1 type-caption text-text-muted">
+                  {ticket.location}
+                </p>
+              ) : null}
               <FaultTicketActions ticket={ticket} />
             </li>
           ))}
@@ -283,7 +252,6 @@ export function StaffFaultPanel({ tickets }: { tickets: FaultTicket[] }) {
                 <p className="type-caption text-text-muted">
                   {ticket.title} · {formatRelativeTime(ticket.updatedAt)}
                 </p>
-                <FaultTicketActions ticket={ticket} />
               </li>
             ))}
           </ul>
@@ -308,41 +276,23 @@ function TurnActions({ turn }: { turn: BedTurn }) {
 
   return (
     <div className="staff-house__item-actions">
-      <form action={action} className="staff-house__chip-row">
+      <form action={action}>
         <input type="hidden" name="turnId" value={turn.id} />
-        {turn.status !== "dirty" ? (
-          <button
-            type="submit"
-            name="status"
-            value="dirty"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Dirty
-          </button>
-        ) : null}
-        {turn.status !== "cleaning" ? (
-          <button
-            type="submit"
-            name="status"
-            value="cleaning"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Cleaning
-          </button>
-        ) : null}
-        {turn.status !== "ready" ? (
-          <button
-            type="submit"
-            name="status"
-            value="ready"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Ready
-          </button>
-        ) : null}
+        <label className="sr-only" htmlFor={`turn-status-${turn.id}`}>
+          Status
+        </label>
+        <select
+          id={`turn-status-${turn.id}`}
+          name="status"
+          defaultValue={turn.status}
+          disabled={pending}
+          className="staff-house__select"
+          onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        >
+          <option value="dirty">Dirty</option>
+          <option value="cleaning">Cleaning</option>
+          <option value="ready">Ready</option>
+        </select>
       </form>
       {state.error ? (
         <span className="type-caption text-error" role="alert">
@@ -382,6 +332,7 @@ export function StaffBedTurnPanel({
 
   return (
     <div className="staff-house">
+      <StaffLogNewDisclosure label="Log new bed turn…">
       <form action={action} className="staff-handover__compose">
         <div className="staff-handover__compose-row">
           <div className="min-w-0 flex-1">
@@ -441,6 +392,7 @@ export function StaffBedTurnPanel({
           {pending ? "Saving…" : "Mark bed dirty"}
         </button>
       </form>
+      </StaffLogNewDisclosure>
 
       {active.length === 0 ? (
         <p className="staff-hint mt-4">
@@ -457,10 +409,8 @@ export function StaffBedTurnPanel({
                   >
                     {turn.status === "cleaning" ? "Cleaning" : "Dirty"}
                   </StatusChip>
-                  {turn.reason === "departure" ? (
-                    <StatusChip tone="accent">Departure</StatusChip>
-                  ) : null}
                   <span className="type-caption text-text-muted">
+                    {turn.reason === "departure" ? "Departure · " : ""}
                     {formatRelativeTime(turn.updatedAt)}
                   </span>
                 </div>
@@ -497,7 +447,6 @@ export function StaffBedTurnPanel({
                   {labelFor(turn)}
                   {turn.guestName ? ` · ${turn.guestName}` : ""}
                 </p>
-                <TurnActions turn={turn} />
               </li>
             ))}
           </ul>
@@ -515,41 +464,23 @@ function LostFoundActions({ item }: { item: LostFoundItem }) {
 
   return (
     <div className="staff-house__item-actions">
-      <form action={action} className="staff-house__chip-row">
+      <form action={action}>
         <input type="hidden" name="itemId" value={item.id} />
-        {item.status !== "found" ? (
-          <button
-            type="submit"
-            name="status"
-            value="found"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Found
-          </button>
-        ) : null}
-        {item.status !== "claimed" ? (
-          <button
-            type="submit"
-            name="status"
-            value="claimed"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Claimed
-          </button>
-        ) : null}
-        {item.status !== "disposed" ? (
-          <button
-            type="submit"
-            name="status"
-            value="disposed"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Dispose
-          </button>
-        ) : null}
+        <label className="sr-only" htmlFor={`lf-status-${item.id}`}>
+          Status
+        </label>
+        <select
+          id={`lf-status-${item.id}`}
+          name="status"
+          defaultValue={item.status}
+          disabled={pending}
+          className="staff-house__select"
+          onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        >
+          <option value="found">Found</option>
+          <option value="claimed">Claimed</option>
+          <option value="disposed">Disposed</option>
+        </select>
       </form>
       {state.error ? (
         <span className="type-caption text-error" role="alert">
@@ -570,6 +501,7 @@ export function StaffLostFoundPanel({ items }: { items: LostFoundItem[] }) {
 
   return (
     <div className="staff-house">
+      <StaffLogNewDisclosure label="Log new found item…">
       <form action={action} className="staff-handover__compose">
         <div>
           <label htmlFor="lf-desc" className="type-label text-text-muted">
@@ -604,6 +536,7 @@ export function StaffLostFoundPanel({ items }: { items: LostFoundItem[] }) {
           {pending ? "Saving…" : "Log found item"}
         </button>
       </form>
+      </StaffLogNewDisclosure>
 
       {found.length === 0 ? (
         <p className="staff-hint mt-4">Nothing waiting to be claimed.</p>
@@ -646,7 +579,6 @@ export function StaffLostFoundPanel({ items }: { items: LostFoundItem[] }) {
                   {item.description} · {item.status}
                   {item.claimedBy ? ` · ${item.claimedBy}` : ""}
                 </p>
-                <LostFoundActions item={item} />
               </li>
             ))}
           </ul>
@@ -676,90 +608,59 @@ function RequestActions({
   );
   const isPending = request.status === "open";
 
-  return (
-    <div className="staff-house__item-actions">
-      <form action={action} className="staff-house__chip-row">
-        <input type="hidden" name="requestId" value={request.id} />
-        {requireApproval && isPending ? (
-          <>
-            <button
-              type="submit"
-              name="status"
-              value="approved"
-              disabled={pending}
-              className="staff-ops__primary staff-handover__btn"
-            >
-              Approve
-            </button>
-            <button
-              type="submit"
-              name="status"
-              value="declined"
-              disabled={pending}
-              className="staff-ops__ghost staff-handover__btn"
-            >
-              Decline
-            </button>
-          </>
-        ) : (
-          <>
-            {request.status !== "open" ? (
-              <button
-                type="submit"
-                name="status"
-                value="open"
-                disabled={pending}
-                className="staff-ops__ghost staff-handover__btn"
-              >
-                {requireApproval ? "Pending" : "Open"}
-              </button>
-            ) : null}
-            {request.status !== "approved" ? (
-              <button
-                type="submit"
-                name="status"
-                value="approved"
-                disabled={pending}
-                className="staff-ops__ghost staff-handover__btn"
-              >
-                Approve
-              </button>
-            ) : null}
-            {request.status !== "declined" ? (
-              <button
-                type="submit"
-                name="status"
-                value="declined"
-                disabled={pending}
-                className="staff-ops__ghost staff-handover__btn"
-              >
-                Decline
-              </button>
-            ) : null}
-            {request.status !== "done" ? (
-              <button
-                type="submit"
-                name="status"
-                value="done"
-                disabled={pending}
-                className="staff-ops__ghost staff-handover__btn"
-              >
-                Done
-              </button>
-            ) : null}
-          </>
-        )}
-        {requireApproval && request.status === "approved" ? (
+  if (requireApproval && isPending) {
+    return (
+      <div className="staff-house__item-actions">
+        <form action={action} className="staff-house__chip-row">
+          <input type="hidden" name="requestId" value={request.id} />
           <button
             type="submit"
             name="status"
-            value="done"
+            value="approved"
+            disabled={pending}
+            className="staff-ops__primary staff-handover__btn"
+          >
+            Approve
+          </button>
+          <button
+            type="submit"
+            name="status"
+            value="declined"
             disabled={pending}
             className="staff-ops__ghost staff-handover__btn"
           >
-            Done
+            Decline
           </button>
+        </form>
+        {state.error ? (
+          <span className="type-caption text-error" role="alert">
+            {state.error}
+          </span>
         ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="staff-house__item-actions">
+      <form action={action}>
+        <input type="hidden" name="requestId" value={request.id} />
+        <label className="sr-only" htmlFor={`req-status-${request.id}`}>
+          Status
+        </label>
+        <select
+          id={`req-status-${request.id}`}
+          name="status"
+          defaultValue={request.status}
+          disabled={pending}
+          className="staff-house__select"
+          onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        >
+          <option value="open">{requireApproval ? "Pending" : "Open"}</option>
+          <option value="approved">Approved</option>
+          <option value="declined">Declined</option>
+          <option value="done">Done</option>
+        </select>
       </form>
       {state.error ? (
         <span className="type-caption text-error" role="alert">
@@ -790,6 +691,7 @@ export function StaffGuestRequestPanel({
 
   return (
     <div className="staff-house">
+      <StaffLogNewDisclosure label="Log new guest request…">
       <form action={action} className="staff-handover__compose">
         <div className="staff-handover__compose-row">
           <div className="min-w-0 flex-1">
@@ -858,6 +760,7 @@ export function StaffGuestRequestPanel({
               : "Add guest request"}
         </button>
       </form>
+      </StaffLogNewDisclosure>
 
       {open.length === 0 ? (
         <p className="staff-hint mt-4">
@@ -873,11 +776,7 @@ export function StaffGuestRequestPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusChip
                     tone={
-                      request.status === "approved"
-                        ? "success"
-                        : requireApproval
-                          ? "warning"
-                          : "warning"
+                      request.status === "approved" ? "success" : "warning"
                     }
                   >
                     {request.status === "approved"
@@ -886,13 +785,9 @@ export function StaffGuestRequestPanel({
                         ? "Pending"
                         : "Open"}
                   </StatusChip>
-                  <StatusChip tone="neutral">
-                    {KIND_LABEL[request.kind]}
-                  </StatusChip>
-                  {request.source === "guest" ? (
-                    <StatusChip tone="neutral">Guest</StatusChip>
-                  ) : null}
                   <span className="type-caption text-text-muted">
+                    {KIND_LABEL[request.kind]}
+                    {request.source === "guest" ? " · Guest" : ""} ·{" "}
                     {formatRelativeTime(request.updatedAt)}
                   </span>
                 </div>
@@ -932,10 +827,6 @@ export function StaffGuestRequestPanel({
                   {request.status}
                   {request.decidedBy ? ` · ${request.decidedBy}` : ""}
                 </p>
-                <RequestActions
-                  request={request}
-                  requireApproval={requireApproval}
-                />
               </li>
             ))}
           </ul>
@@ -952,20 +843,6 @@ const CATEGORY_LABEL: Record<IncidentCategory, string> = {
   medical: "Medical",
   other: "Other",
 };
-
-function incidentSeverityTone(
-  severity: IncidentSeverity,
-): "neutral" | "warning" | "info" | "accent" {
-  switch (severity) {
-    case "critical":
-    case "high":
-      return "warning";
-    case "medium":
-      return "accent";
-    default:
-      return "neutral";
-  }
-}
 
 function incidentStatusTone(
   status: IncidentStatus,
@@ -988,41 +865,23 @@ function IncidentActions({ incident }: { incident: IncidentReport }) {
 
   return (
     <div className="staff-house__item-actions">
-      <form action={action} className="staff-house__chip-row">
+      <form action={action}>
         <input type="hidden" name="incidentId" value={incident.id} />
-        {incident.status !== "open" ? (
-          <button
-            type="submit"
-            name="status"
-            value="open"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Open
-          </button>
-        ) : null}
-        {incident.status !== "reviewed" ? (
-          <button
-            type="submit"
-            name="status"
-            value="reviewed"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Reviewed
-          </button>
-        ) : null}
-        {incident.status !== "closed" ? (
-          <button
-            type="submit"
-            name="status"
-            value="closed"
-            disabled={pending}
-            className="staff-ops__ghost staff-handover__btn"
-          >
-            Close
-          </button>
-        ) : null}
+        <label className="sr-only" htmlFor={`inc-status-${incident.id}`}>
+          Status
+        </label>
+        <select
+          id={`inc-status-${incident.id}`}
+          name="status"
+          defaultValue={incident.status}
+          disabled={pending}
+          className="staff-house__select"
+          onChange={(e) => e.currentTarget.form?.requestSubmit()}
+        >
+          <option value="open">Open</option>
+          <option value="reviewed">Reviewed</option>
+          <option value="closed">Closed</option>
+        </select>
       </form>
       {state.error ? (
         <span className="type-caption text-error" role="alert">
@@ -1047,6 +906,7 @@ export function StaffIncidentPanel({
 
   return (
     <div className="staff-house">
+      <StaffLogNewDisclosure label="Log new incident…">
       <form action={action} className="staff-handover__compose">
         <div>
           <label
@@ -1144,6 +1004,7 @@ export function StaffIncidentPanel({
           {pending ? "Saving…" : "Log incident"}
         </button>
       </form>
+      </StaffLogNewDisclosure>
 
       {open.length === 0 ? (
         <p className="staff-hint mt-4">No open incidents.</p>
@@ -1156,13 +1017,8 @@ export function StaffIncidentPanel({
                   <StatusChip tone={incidentStatusTone(incident.status)}>
                     {incident.status === "reviewed" ? "Reviewed" : "Open"}
                   </StatusChip>
-                  <StatusChip tone={incidentSeverityTone(incident.severity)}>
-                    {incident.severity}
-                  </StatusChip>
-                  <StatusChip tone="neutral">
-                    {CATEGORY_LABEL[incident.category]}
-                  </StatusChip>
                   <span className="type-caption text-text-muted">
+                    {CATEGORY_LABEL[incident.category]} · {incident.severity} ·{" "}
                     {incident.reportedBy} ·{" "}
                     {formatRelativeTime(incident.updatedAt)}
                   </span>
@@ -1199,7 +1055,6 @@ export function StaffIncidentPanel({
                   {incident.summary.length > 72 ? "…" : ""} ·{" "}
                   {formatRelativeTime(incident.updatedAt)}
                 </p>
-                <IncidentActions incident={incident} />
               </li>
             ))}
           </ul>
@@ -1286,6 +1141,9 @@ export function StaffDailyClosePanel({
         </p>
       )}
 
+      <StaffLogNewDisclosure
+        label={todayClosed ? "Update daily close…" : "Close the day…"}
+      >
       <form action={action} className="staff-handover__compose">
         <div className="staff-handover__compose-row">
           <div className="min-w-0" style={{ width: "9rem" }}>
@@ -1325,9 +1183,10 @@ export function StaffDailyClosePanel({
               : `Close day · ${draft.dateKey}`}
         </button>
       </form>
+      </StaffLogNewDisclosure>
 
       {snapshots.length > 0 ? (
-        <details className="staff-handover__resolved" open>
+        <details className="staff-handover__resolved">
           <summary className="type-caption text-text-muted">
             {snapshots.length} saved snapshot
             {snapshots.length === 1 ? "" : "s"}

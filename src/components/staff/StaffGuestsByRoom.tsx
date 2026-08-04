@@ -211,7 +211,10 @@ export function StaffGuestsByRoom({
                   <div className="staff-bed-row__main">
                     <p className="staff-bed-row__name">{guest.firstName}</p>
                     <p className="staff-bed-row__bed">
-                      {guest.roomName} · {guest.bedLabel} · PIN {guest.demoPin}
+                      {guest.roomName} · {guest.bedLabel}
+                      {guest.demoPin
+                        ? ` · PIN ${guest.demoPin}`
+                        : " · PIN on check-in"}
                     </p>
                     <p className="type-caption">
                       Due {formatStayDate(guest.checkIn)}

@@ -34,6 +34,8 @@ export function createReservationLive(input: {
   externalId?: string | null;
   notes?: string;
   isSimulation?: boolean;
+  tripToken?: string;
+  guestEmail?: string;
 }): Reservation {
   return updateState((state) => {
     const now = new Date().toISOString();
@@ -52,10 +54,22 @@ export function createReservationLive(input: {
       createdAt: now,
       updatedAt: now,
       isSimulation: input.isSimulation,
+      tripToken: input.tripToken,
+      guestEmail: input.guestEmail?.trim() || undefined,
     };
     state.reservations = [reservation, ...state.reservations];
     return reservation;
   });
+}
+
+export function findReservationByTripTokenLive(
+  token: string,
+): Reservation | null {
+  const trimmed = token.trim();
+  if (!trimmed) return null;
+  return (
+    getState().reservations.find((r) => r.tripToken === trimmed) ?? null
+  );
 }
 
 export function importMockBookingArrivalsLive(hostelId: string): {
@@ -137,6 +151,7 @@ export function assignReservationBedLive(
     checkIn: reservation.arrivalAt,
     checkOut: reservation.departureAt,
     status: "upcoming",
+    deferPin: true,
   });
 
   const updated = updateState((state) => {
@@ -159,19 +174,20 @@ export function assignReservationBedLive(
   });
 
   if (!updated) return null;
-  return { reservation: updated, pin: stay.demoPin };
+  // PIN deferred until check-in — empty string keeps callers honest.
+  return { reservation: updated, pin: "" };
 }
 
 export function checkInReservationLive(
   reservationId: string,
-): Reservation | null {
+): { reservation: Reservation; pin: string } | null {
   const reservation = getReservationLive(reservationId);
   if (!reservation?.stayId || reservation.status === "cancelled") return null;
 
   const stay = checkInStay(reservation.stayId);
   if (!stay) return null;
 
-  return updateState((state) => {
+  const updated = updateState((state) => {
     const idx = state.reservations.findIndex((r) => r.id === reservationId);
     if (idx < 0) return null;
     const next: Reservation = {
@@ -186,6 +202,9 @@ export function checkInReservationLive(
     ];
     return next;
   });
+
+  if (!updated) return null;
+  return { reservation: updated, pin: stay.demoPin };
 }
 
 export function markReservationCheckedInByStayLive(stayId: string): void {
@@ -210,6 +229,7 @@ export function listFreeBedsLive(hostelId: string): {
   label: string;
   roomId: string;
   roomName: string;
+  roomType: import("@/lib/types").Room["type"];
 }[] {
   const now = new Date();
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostelId);
@@ -233,6 +253,7 @@ export function listFreeBedsLive(hostelId: string): {
         label: `${room.name} · ${b.label}`,
         roomId: room.id,
         roomName: room.name,
+        roomType: room.type,
       };
     });
 }

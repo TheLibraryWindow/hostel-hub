@@ -49,8 +49,9 @@ export default async function GuestInfoPage({
   const cards = getLiveHouseInfoCards(hostel.id);
 
   return (
-    <GuestPageShell hostelId={hostel.id}>
+    <GuestPageShell hostelId={hostel.id} stayId={stayId} chapter="info">
       <GuestInfoExperience
+        stayId={stayId}
         hostelName={hostel.name}
         cards={cards}
         initialCardId={resolveCardParam(params)}

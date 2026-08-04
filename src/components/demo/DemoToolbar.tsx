@@ -37,9 +37,9 @@ export function DemoToolbar({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  // SSR + first client paint share this default — localStorage applied after mount.
   const [view, setView] = useState<DemoViewport>("desktop");
   const [nativeNarrow, setNativeNarrow] = useState(false);
-  const [ready, setReady] = useState(false);
 
   const inferredRole: DemoRole =
     activeRole ??
@@ -53,7 +53,6 @@ export function DemoToolbar({
       const nextView = readView();
       setView(nextView);
       applyViewportClass(nextView, narrow);
-      setReady(true);
     };
     sync();
     mq.addEventListener("change", sync);
@@ -74,14 +73,6 @@ export function DemoToolbar({
   function goStaff() {
     window.localStorage.setItem(ROLE_KEY, "staff");
     router.push("/staff/access");
-  }
-
-  if (!ready) {
-    return (
-      <div className="demo-toolbar" aria-hidden>
-        <span className="demo-toolbar__eyebrow">Demo</span>
-      </div>
-    );
   }
 
   return (
@@ -149,6 +140,10 @@ export function DemoToolbar({
       <p className="demo-toolbar__note">
         Preview only · Desktop = stage + rail · Phone = focused frame
         {nativeNarrow ? " · native phone" : ""}
+        {" · "}
+        <Link href="/demo" className="underline underline-offset-2">
+          Sales demo
+        </Link>
         {" · "}
         <Link href="/" className="underline underline-offset-2">
           Landing

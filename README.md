@@ -28,6 +28,22 @@ PIN demo desk remains at [/staff/access](http://localhost:3000/staff/access) (ho
 
 When `DATABASE_URL` is set, **Arrivals** bookings and room/bed inventory use Postgres. Guest stays and PINs still create in live-db after bed assign (`USE_LIVE_DB=true`). Without `DATABASE_URL`, Arrivals falls back to the JSON store.
 
+## Sales demo (slideshow)
+
+Open [/demo](http://localhost:3000/demo):
+
+- **Desktop:** full-size phone frame (guest + staff screens in the same chrome)
+- **Phone:** fullscreen coach — no nested device; fade/highlight walks each beat; Next advances
+
+**Booking → Check-in → Guest experience → Your desk**
+
+- Arrivals shows several example guests (read-only)
+- Story taps advance: **Enter stay**, **Open our guest app**
+- Product chrome taps show a short preview toast
+- Check-in **grants** the PIN; branding looks like **their** hostel
+
+HostelHub / **End demo** exits. Arrow keys / Next advance.
+
 ## Desk demo story (hostel-first GTM)
 
 1. Run `npm run dev`

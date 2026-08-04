@@ -149,7 +149,8 @@ function readStateFromDisk(): LiveDbState | null {
 function writeStateToDisk(state: LiveDbState) {
   try {
     fs.mkdirSync(DB_DIR, { recursive: true });
-    fs.writeFileSync(DB_PATH, JSON.stringify(state, null, 2), "utf8");
+    // Compact JSON — pretty-print was rewriting a large file on every commit.
+    fs.writeFileSync(DB_PATH, JSON.stringify(state), "utf8");
   } catch (err) {
     console.error("[live-db] Failed to persist hostel-hub.json:", err);
   }

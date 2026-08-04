@@ -4,7 +4,7 @@ import Link from "next/link";
 export function GuestChapterLocked({
   chapter,
 }: {
-  chapter: "Out" | "People" | "Info" | "House essentials" | "You";
+  chapter: "Out" | "People" | "Info" | "House essentials" | "You" | "Events";
 }) {
   return (
     <div className="guest-locked animate-fade-rise pt-4">

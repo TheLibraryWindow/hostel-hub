@@ -49,7 +49,13 @@ export async function listFreeBedsPg(
   hostelId: string,
   occupiedBedIds: Set<string>,
 ): Promise<
-  { bedId: string; label: string; roomId: string; roomName: string }[]
+  {
+    bedId: string;
+    label: string;
+    roomId: string;
+    roomName: string;
+    roomType: Room["type"];
+  }[]
 > {
   const rooms = await prisma.room.findMany({
     where: { hostelId },
@@ -61,6 +67,7 @@ export async function listFreeBedsPg(
     label: string;
     roomId: string;
     roomName: string;
+    roomType: Room["type"];
   }[] = [];
   for (const room of rooms) {
     for (const bed of room.beds) {
@@ -70,6 +77,7 @@ export async function listFreeBedsPg(
         label: `${room.name} · ${bed.label}`,
         roomId: room.id,
         roomName: room.name,
+        roomType: room.roomType as Room["type"],
       });
     }
   }

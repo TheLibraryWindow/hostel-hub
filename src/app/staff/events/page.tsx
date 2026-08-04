@@ -34,9 +34,9 @@ export default async function StaffEventsPage() {
       <main className="staff-ops__main">
         <header className="staff-ops__page-head">
           <p className="staff-kicker">Staff desk · Events</p>
-          <h1 className="staff-page-title">What’s on tonight</h1>
+          <h1 className="staff-page-title">Events calendar</h1>
           <p className="staff-lead">
-            Manage hostel events that appear on guest Out.{" "}
+            Plan hostel events on the calendar — they show on guest Out.{" "}
             <Link href="/guest/out" className="underline underline-offset-2">
               Preview Out
             </Link>

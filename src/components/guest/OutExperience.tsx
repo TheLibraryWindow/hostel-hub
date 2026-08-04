@@ -11,6 +11,8 @@ import {
   formatPrice,
   isSameLocalDay,
   isThisWeekend,
+  sameDayEventLabel,
+  todayEventsSectionLabel,
 } from "@/lib/guest";
 import { hasScoutedDeals } from "@/lib/plans";
 import type {
@@ -416,6 +418,10 @@ export function OutExperience({
     () => sortedEvents.filter((e) => isSameLocalDay(e.startsAt)),
     [sortedEvents],
   );
+  const todaySectionLabel = useMemo(
+    () => todayEventsSectionLabel(tonightEvents.map((e) => e.startsAt)),
+    [tonightEvents],
+  );
   const nextEvent =
     tonightEvents[0] ??
     sortedEvents.find((e) => new Date(e.startsAt).getTime() >= Date.now()) ??
@@ -452,8 +458,8 @@ export function OutExperience({
     layer === "deals"
       ? "House deals & scouted nights"
       : layer === "happening"
-        ? tonightEvents.length > 0
-          ? `Tonight in ${hostel.neighbourhood}`
+        ? todaySectionLabel
+          ? `${todaySectionLabel} in ${hostel.neighbourhood}`
           : `Coming up in ${hostel.neighbourhood}`
         : `Around ${hostel.neighbourhood}`;
 
@@ -463,8 +469,8 @@ export function OutExperience({
         ? "We find the nights; your guests get the deal."
         : "Pro hostels unlock curated venue offers here."
       : layer === "happening"
-        ? tonightEvents.length > 0
-          ? `${tonightEvents.length} on tonight — tap a pin or open the list.`
+        ? todaySectionLabel
+          ? `${tonightEvents.length} on ${todaySectionLabel.toLowerCase()} — tap a pin or open the list.`
           : nextEvent
             ? `Next up: ${nextEvent.title}.`
             : "Hostel and nearby events on the map."
@@ -505,21 +511,21 @@ export function OutExperience({
   return (
     <div className="explore-experience out-experience">
       <div className="explore-experience__map">
-        <OutMap
-          hostel={hostel}
-          places={mapPlaces}
-          events={mapEvents}
-          selection={selection}
-          onSelect={setSelection}
-          className="h-full w-full"
-          bottomPadPx={
-            sheetOpen ? 300 : view === "map" && !sheetOpen ? 160 : 0
-          }
-          showPlaces={layer === "places" || (layer === "deals" && dealsEnabled)}
-          showEvents={
-            layer === "happening" || (layer === "deals" && dealsEnabled)
-          }
-        />
+          <OutMap
+            hostel={hostel}
+            places={mapPlaces}
+            events={mapEvents}
+            selection={selection}
+            onSelect={setSelection}
+            className="h-full w-full"
+            bottomPadPx={
+              sheetOpen ? 300 : view === "map" && !sheetOpen ? 160 : 0
+            }
+            showPlaces={layer === "places" || (layer === "deals" && dealsEnabled)}
+            showEvents={
+              layer === "happening" || (layer === "deals" && dealsEnabled)
+            }
+          />
       </div>
 
       <div className="explore-experience__chrome out-experience__chrome">
@@ -593,7 +599,7 @@ export function OutExperience({
           </div>
         </div>
 
-        {layer !== "deals" || dealsEnabled ? (
+        {(layer !== "deals" || dealsEnabled) ? (
           <div
             className="explore-experience__filters"
             role="toolbar"
@@ -631,8 +637,10 @@ export function OutExperience({
         ) : null}
       </div>
 
-      {view === "map" && !sheetOpen && !(layer === "deals" && !dealsEnabled) ? (
-        <div className="out-dock" aria-label="Tonight and nearby">
+      {view === "map" &&
+      !sheetOpen &&
+      !(layer === "deals" && !dealsEnabled) ? (
+        <div className="out-dock" aria-label="Today and nearby">
           {dockItems.length === 0 ? (
             <p className="out-dock__empty type-caption text-text-secondary">
               Nothing matches that filter — try All.
@@ -671,9 +679,7 @@ export function OutExperience({
                             </span>
                           ) : (
                             <span className="out-dock__kicker">
-                              {isSameLocalDay(event.startsAt)
-                                ? "Tonight"
-                                : formatDayTime(event.startsAt)}
+                              {sameDayEventLabel(event.startsAt)}
                             </span>
                           )}
                           <span className="out-dock__title">{event.title}</span>
@@ -732,7 +738,7 @@ export function OutExperience({
         </div>
       ) : null}
 
-      {view === "list" || (layer === "deals" && !dealsEnabled) ? (
+      {(view === "list" || (layer === "deals" && !dealsEnabled)) ? (
         <div className="out-list" aria-label="Out list">
           <div className="out-list__panel">
             {layer === "deals" && !dealsEnabled ? (
@@ -744,9 +750,7 @@ export function OutExperience({
                     <p className="type-label text-text-muted">
                       {layer === "deals"
                         ? "From the house · Pro"
-                        : tonightEvents.length > 0
-                          ? "Tonight"
-                          : "Coming up"}
+                        : todaySectionLabel ?? "Coming up"}
                     </p>
                     <h2 className="type-section mt-1">
                       {layer === "deals"
@@ -784,9 +788,7 @@ export function OutExperience({
                                     <DealChips deal={event.deal} />
                                   ) : (
                                     <StatusChip tone="neutral">
-                                      {isSameLocalDay(event.startsAt)
-                                        ? "Tonight"
-                                        : formatDayTime(event.startsAt)}
+                                      {sameDayEventLabel(event.startsAt)}
                                     </StatusChip>
                                   )}
                                   <StatusChip tone="accent">

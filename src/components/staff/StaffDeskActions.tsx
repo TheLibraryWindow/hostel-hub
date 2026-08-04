@@ -34,7 +34,13 @@ export function StaffCheckInButton({ stayId }: { stayId: string }) {
       ) : null}
       {state.success ? (
         <span className="type-caption text-success" role="status">
-          Unlocked
+          {state.pin ? (
+            <>
+              PIN <code className="staff-desk__pin">{state.pin}</code>
+            </>
+          ) : (
+            "Unlocked"
+          )}
         </span>
       ) : null}
     </form>

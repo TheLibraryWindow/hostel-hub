@@ -209,6 +209,7 @@ export function setFaultTicketSeverity(
 /**
  * Ensure beds for guests leaving today appear as dirty turns.
  * Idempotent — won't overwrite an existing turn for the same bed.
+ * Skips disk commit when nothing new is created (House page lists often).
  */
 export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[] {
   const leaving = getActiveStaysLive(hostelId).filter((s) =>
@@ -216,11 +217,35 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
   );
   if (leaving.length === 0) return [];
 
-  return updateState((state) => {
+  const state = getState();
+  const needsCreate = leaving.some((stay) => {
+    const existing = state.bedTurns.find(
+      (t) =>
+        t.hostelId === hostelId &&
+        t.bedId === stay.bedId &&
+        t.status !== "ready",
+    );
+    if (existing) return false;
+
+    const readySameBed = state.bedTurns.find(
+      (t) => t.hostelId === hostelId && t.bedId === stay.bedId,
+    );
+    if (readySameBed?.status === "ready" && readySameBed.stayId === stay.id) {
+      return false;
+    }
+    if (readySameBed && readySameBed.stayId === stay.id) return false;
+
+    return !state.bedTurns.some(
+      (t) => t.hostelId === hostelId && t.stayId === stay.id,
+    );
+  });
+  if (!needsCreate) return [];
+
+  return updateState((draft) => {
     const created: BedTurn[] = [];
 
     for (const stay of leaving) {
-      const existing = state.bedTurns.find(
+      const existing = draft.bedTurns.find(
         (t) =>
           t.hostelId === hostelId &&
           t.bedId === stay.bedId &&
@@ -228,7 +253,7 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
       );
       if (existing) continue;
 
-      const readySameBed = state.bedTurns.find(
+      const readySameBed = draft.bedTurns.find(
         (t) => t.hostelId === hostelId && t.bedId === stay.bedId,
       );
       if (readySameBed?.status === "ready" && readySameBed.stayId === stay.id) {
@@ -236,7 +261,7 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
       }
       if (readySameBed && readySameBed.stayId === stay.id) continue;
 
-      const alreadyForStay = state.bedTurns.some(
+      const alreadyForStay = draft.bedTurns.some(
         (t) => t.hostelId === hostelId && t.stayId === stay.id,
       );
       if (alreadyForStay) continue;
@@ -254,7 +279,7 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
         note: "Leaving today — spawned from roster",
         updatedAt: new Date().toISOString(),
       };
-      state.bedTurns = [turn, ...state.bedTurns];
+      draft.bedTurns = [turn, ...draft.bedTurns];
       created.push(turn);
     }
 

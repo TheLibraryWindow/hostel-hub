@@ -1,125 +1,112 @@
-/** Stay-scoped house badges + wheel reward (demo, client localStorage). */
+/** Stay-scoped explore progress + house wheel (demo, client localStorage). */
 
-export type StayBubbleId =
-  | "doors"
-  | "bed"
-  | "checkout"
-  | "reception"
+import type { WheelSlice } from "@/lib/wheel-config";
+import { DEFAULT_WHEEL_SLICES } from "@/lib/wheel-config";
+
+export type GuestChapter =
   | "house"
-  | "wifi"
-  | "daily"
-  | "map"
-  | "emergency";
+  | "info"
+  | "out"
+  | "events"
+  | "people"
+  | "you";
 
-export type HouseBadgeId = StayBubbleId;
+export const GUEST_CHAPTERS: GuestChapter[] = [
+  "house",
+  "info",
+  "out",
+  "events",
+  "people",
+  "you",
+];
 
-export type WheelPrizeId =
-  | "coffee"
-  | "late-checkout"
-  | "sticker"
-  | "kitchen-slot"
-  | "welcome-drink"
-  | "laundry-token";
-
-export type WheelPrize = {
-  id: WheelPrizeId;
-  label: string;
-  detail: string;
-  /** Simple glyph key for the wheel icon ring */
-  icon: "cup" | "clock" | "sticker" | "pot" | "glass" | "shirt";
+export const GUEST_CHAPTER_LABEL: Record<GuestChapter, string> = {
+  house: "House",
+  info: "Info",
+  out: "Out",
+  events: "Events",
+  people: "People",
+  you: "You",
 };
 
-/** Badge titles match House guide topics (glance + sections). */
-export const HOUSE_BADGES: {
-  id: HouseBadgeId;
-  title: string;
-  tone: string;
-}[] = [
-  { id: "doors", title: "Doors", tone: "signal" },
-  { id: "bed", title: "Bed", tone: "aqua" },
-  { id: "checkout", title: "Exit", tone: "jade" },
-  { id: "wifi", title: "Wi-Fi", tone: "lime" },
-  { id: "reception", title: "Reception", tone: "sky" },
-  { id: "house", title: "House rules", tone: "coral" },
-  { id: "daily", title: "Daily", tone: "ink" },
-  { id: "map", title: "Map", tone: "amber" },
-  { id: "emergency", title: "Emergency", tone: "alert" },
-];
+/** @deprecated Use WheelSlice from wheel-config */
+export type WheelPrize = WheelSlice;
+/** @deprecated */
+export type WheelPrizeId = string;
 
-export const WHEEL_PRIZES: WheelPrize[] = [
-  {
-    id: "coffee",
-    label: "Free coffee",
-    detail: "One complimentary coffee at the hostel bar — show reception.",
-    icon: "cup",
-  },
-  {
-    id: "late-checkout",
-    label: "+30 min exit",
-    detail: "Thirty extra minutes before check-out — ask the desk.",
-    icon: "clock",
-  },
-  {
-    id: "sticker",
-    label: "House sticker",
-    detail: "A Garden Hostel sticker from reception.",
-    icon: "sticker",
-  },
-  {
-    id: "kitchen-slot",
-    label: "Kitchen priority",
-    detail: "First pick of a busy kitchen slot tonight — tell the desk.",
-    icon: "pot",
-  },
-  {
-    id: "welcome-drink",
-    label: "Welcome drink",
-    detail: "One soft drink or beer on the house at happy hour.",
-    icon: "glass",
-  },
-  {
-    id: "laundry-token",
-    label: "Laundry token",
-    detail: "One demo laundry token — claim at reception.",
-    icon: "shirt",
-  },
-];
+/** Default demo prizes — prefer resolveWheelSlices(hostel). */
+export const WHEEL_PRIZES: WheelSlice[] = DEFAULT_WHEEL_SLICES;
 
 export type HouseRewardState = {
   stayId: string;
-  earned: HouseBadgeId[];
-  /** Sections / glance items the guest has viewed (stamp task). */
-  opened: StayBubbleId[];
+  visitedChapters: GuestChapter[];
+  openedInfoCards: string[];
+  requiredInfoCardIds: string[];
+  infoRequirementsSynced: boolean;
   wheelUnlocked: boolean;
   spun: boolean;
-  prizeId: WheelPrizeId | null;
+  prizeId: string | null;
 };
 
-const STORAGE_KEY = "hh_house_rewards_v2";
+const STORAGE_KEY = "hh_house_rewards_v4";
 
 function emptyState(stayId: string): HouseRewardState {
   return {
     stayId,
-    earned: [],
-    opened: [],
+    visitedChapters: [],
+    openedInfoCards: [],
+    requiredInfoCardIds: [],
+    infoRequirementsSynced: false,
     wheelUnlocked: false,
     spun: false,
     prizeId: null,
   };
 }
 
-function migrate(raw: Record<string, unknown>, stayId: string): HouseRewardState {
-  const prev = raw as Partial<HouseRewardState> & { popped?: StayBubbleId[] };
-  const opened = prev.opened ?? prev.popped ?? [];
-  const earned = prev.earned ?? opened;
+export function computeWheelUnlocked(state: HouseRewardState): boolean {
+  const chaptersDone = GUEST_CHAPTERS.every((c) =>
+    state.visitedChapters.includes(c),
+  );
+  if (!chaptersDone || !state.infoRequirementsSynced) return false;
+  return state.requiredInfoCardIds.every((id) =>
+    state.openedInfoCards.includes(id),
+  );
+}
+
+function withUnlock(state: HouseRewardState): HouseRewardState {
   return {
-    stayId,
-    earned,
-    opened,
-    wheelUnlocked: earned.length >= HOUSE_BADGES.length || Boolean(prev.wheelUnlocked),
-    spun: Boolean(prev.spun),
-    prizeId: (prev.prizeId as WheelPrizeId | null) ?? null,
+    ...state,
+    wheelUnlocked: computeWheelUnlocked(state),
   };
+}
+
+function isGuestChapter(v: unknown): v is GuestChapter {
+  return (
+    typeof v === "string" &&
+    (GUEST_CHAPTERS as readonly string[]).includes(v)
+  );
+}
+
+function migrate(raw: Record<string, unknown>, stayId: string): HouseRewardState {
+  const visited = Array.isArray(raw.visitedChapters)
+    ? raw.visitedChapters.filter(isGuestChapter)
+    : [];
+  const opened = Array.isArray(raw.openedInfoCards)
+    ? raw.openedInfoCards.filter((id): id is string => typeof id === "string")
+    : [];
+  const required = Array.isArray(raw.requiredInfoCardIds)
+    ? raw.requiredInfoCardIds.filter((id): id is string => typeof id === "string")
+    : [];
+  return withUnlock({
+    stayId,
+    visitedChapters: visited,
+    openedInfoCards: opened,
+    requiredInfoCardIds: required,
+    infoRequirementsSynced: Boolean(raw.infoRequirementsSynced),
+    wheelUnlocked: false,
+    spun: Boolean(raw.spun),
+    prizeId: (raw.prizeId as WheelPrizeId | null) ?? null,
+  });
 }
 
 function readRaw(): Record<string, HouseRewardState> {
@@ -127,16 +114,7 @@ function readRaw(): Record<string, HouseRewardState> {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw) as Record<string, HouseRewardState>;
-    // One-time migrate from v1 if present
-    const v1 = window.localStorage.getItem("hh_house_rewards_v1");
-    if (!v1) return {};
-    const parsed = JSON.parse(v1) as Record<string, Record<string, unknown>>;
-    const next: Record<string, HouseRewardState> = {};
-    for (const [id, state] of Object.entries(parsed)) {
-      next[id] = migrate(state, id);
-    }
-    writeRaw(next);
-    return next;
+    return {};
   } catch {
     return {};
   }
@@ -155,74 +133,82 @@ export function getHouseRewardState(stayId: string): HouseRewardState {
   const all = readRaw();
   const existing = all[stayId];
   if (existing && existing.stayId === stayId) {
-    if (!existing.opened && (existing as { popped?: StayBubbleId[] }).popped) {
+    if (!Array.isArray(existing.visitedChapters)) {
       return migrate(existing as unknown as Record<string, unknown>, stayId);
     }
-    return existing;
+    return withUnlock(existing);
   }
   return emptyState(stayId);
 }
 
 export function saveHouseRewardState(state: HouseRewardState): HouseRewardState {
+  const next = withUnlock(state);
   const all = readRaw();
-  all[state.stayId] = state;
+  all[next.stayId] = next;
   writeRaw(all);
   if (typeof window !== "undefined") {
     window.dispatchEvent(
-      new CustomEvent("hh-house-rewards", { detail: state }),
+      new CustomEvent("hh-house-rewards", { detail: next }),
     );
   }
-  return state;
+  return next;
 }
 
-/** Earn stamp/badge on first open of a House fundamental. */
-export function recordBubbleOpen(
+export function recordChapterVisit(
   stayId: string,
-  bubbleId: StayBubbleId,
+  chapter: GuestChapter,
 ): HouseRewardState {
   const prev = getHouseRewardState(stayId);
-  const opened = prev.opened.includes(bubbleId)
-    ? prev.opened
-    : [...prev.opened, bubbleId];
-  const earned = prev.earned.includes(bubbleId)
-    ? prev.earned
-    : [...prev.earned, bubbleId];
-  const wheelUnlocked = earned.length >= HOUSE_BADGES.length;
+  if (prev.visitedChapters.includes(chapter)) return prev;
   return saveHouseRewardState({
     ...prev,
-    stayId,
-    opened,
-    earned,
-    wheelUnlocked,
+    visitedChapters: [...prev.visitedChapters, chapter],
   });
 }
 
-/** Alias — stamps are the badges. */
-export function recordStamp(
+export function syncInfoCardRequirements(
   stayId: string,
-  id: StayBubbleId,
+  cardIds: string[],
 ): HouseRewardState {
-  return recordBubbleOpen(stayId, id);
+  const prev = getHouseRewardState(stayId);
+  const same =
+    prev.infoRequirementsSynced &&
+    prev.requiredInfoCardIds.length === cardIds.length &&
+    cardIds.every((id) => prev.requiredInfoCardIds.includes(id));
+  if (same) return withUnlock(prev);
+  return saveHouseRewardState({
+    ...prev,
+    requiredInfoCardIds: [...cardIds],
+    infoRequirementsSynced: true,
+  });
 }
 
-/** @deprecated use recordBubbleOpen / recordStamp */
-export function recordBubblePop(
+export function recordInfoCardOpen(
   stayId: string,
-  bubbleId: StayBubbleId,
+  cardId: string,
 ): HouseRewardState {
-  return recordBubbleOpen(stayId, bubbleId);
+  const prev = getHouseRewardState(stayId);
+  if (prev.openedInfoCards.includes(cardId)) return prev;
+  return saveHouseRewardState({
+    ...prev,
+    openedInfoCards: [...prev.openedInfoCards, cardId],
+  });
 }
 
-export function spinHouseWheel(stayId: string): HouseRewardState {
+export function spinHouseWheel(
+  stayId: string,
+  slices: WheelSlice[] = DEFAULT_WHEEL_SLICES,
+): HouseRewardState {
   const prev = getHouseRewardState(stayId);
   if (!prev.wheelUnlocked) return prev;
   if (prev.spun && prev.prizeId) return prev;
+  const pool = slices.length > 0 ? slices : DEFAULT_WHEEL_SLICES;
 
   let hash = 0;
   for (let i = 0; i < stayId.length; i++) {
     hash = (hash * 31 + stayId.charCodeAt(i)) >>> 0;
   }
-  const prize = WHEEL_PRIZES[hash % WHEEL_PRIZES.length];
+  const prize = pool[hash % pool.length];
   return saveHouseRewardState({
     ...prev,
     spun: true,
@@ -230,13 +216,46 @@ export function spinHouseWheel(stayId: string): HouseRewardState {
   });
 }
 
+/** Demo reset — clears explore progress and wheel spin for this stay. */
+export function resetHouseRewards(stayId: string): HouseRewardState {
+  return saveHouseRewardState(emptyState(stayId));
+}
+
 export function clearHouseRewards(stayId: string) {
   const all = readRaw();
   delete all[stayId];
   writeRaw(all);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("hh-house-rewards", { detail: emptyState(stayId) }),
+    );
+  }
 }
 
-export function prizeById(id: WheelPrizeId | null): WheelPrize | null {
+export function prizeById(
+  id: string | null,
+  slices: WheelSlice[] = DEFAULT_WHEEL_SLICES,
+): WheelSlice | null {
   if (!id) return null;
-  return WHEEL_PRIZES.find((p) => p.id === id) ?? null;
+  return slices.find((p) => p.id === id) ?? null;
+}
+
+/* —— Legacy exports kept so older imports don’t hard-crash —— */
+/** @deprecated Explore progress replaced stamp badges. */
+export type StayBubbleId = string;
+/** @deprecated */
+export type HouseBadgeId = string;
+/** @deprecated */
+export const HOUSE_BADGES: { id: string; title: string; tone: string }[] = [];
+/** @deprecated */
+export function recordBubbleOpen(stayId: string): HouseRewardState {
+  return getHouseRewardState(stayId);
+}
+/** @deprecated */
+export function recordStamp(stayId: string): HouseRewardState {
+  return getHouseRewardState(stayId);
+}
+/** @deprecated */
+export function recordBubblePop(stayId: string): HouseRewardState {
+  return getHouseRewardState(stayId);
 }

@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { recordStamp, type StayBubbleId } from "@/data/demo/badge-store";
 import type { EntryMethod } from "@/lib/types";
 
 function entryLabel(method: EntryMethod): string {
@@ -54,7 +52,7 @@ function CheckInRow({
  * Facility rules live on Info (`/guest/info`).
  */
 export function HouseCheckInCard({
-  stayId,
+  stayId: _stayId,
   roomLabel,
   bedLabel,
   roomHidden,
@@ -92,15 +90,7 @@ export function HouseCheckInCard({
   emergencyContact: string;
   evacuationGuidance: string;
 }) {
-  const stamped = useRef(false);
-
-  useEffect(() => {
-    if (stamped.current) return;
-    stamped.current = true;
-    for (const id of ["wifi", "doors", "checkout", "emergency"] as StayBubbleId[]) {
-      recordStamp(stayId, id);
-    }
-  }, [stayId]);
+  void _stayId;
 
   const nightsCopy =
     nights === 0
@@ -118,44 +108,9 @@ export function HouseCheckInCard({
           <StatusChip tone="success">Active</StatusChip>
         </div>
         <p className="mt-2 type-body-sm text-text-secondary">
-          Essentials for tonight — Wi‑Fi, doors, exit, and when you leave.
+          Essentials for tonight — room, Wi‑Fi, doors, and reception.
         </p>
       </header>
-
-      {hasEmergency ? (
-        <div
-          className="house-checkin__block house-checkin__block--emergency"
-          aria-labelledby="checkin-emergency"
-        >
-          <div className="house-checkin__emergency-head">
-            <p id="checkin-emergency" className="house-checkin__emergency-title">
-              Exit &amp; emergency
-            </p>
-            <StatusChip tone="warning">Know this</StatusChip>
-          </div>
-          {emergencyContact?.trim() ? (
-            <CheckInRow
-              label="Emergency contact"
-              value={emergencyContact}
-              copyValue={emergencyContact}
-              mono
-            />
-          ) : null}
-          {evacuationGuidance?.trim() ? (
-            <p className="house-checkin__note house-checkin__note--emergency">
-              {evacuationGuidance}
-            </p>
-          ) : null}
-          {emergencyContact?.trim() ? (
-            <a
-              href={`tel:${emergencyContact.replace(/\s/g, "")}`}
-              className="house-checkin__call house-checkin__call--emergency"
-            >
-              Call emergency contact
-            </a>
-          ) : null}
-        </div>
-      ) : null}
 
       <div className="house-checkin__block">
         {roomHidden ? (
@@ -217,7 +172,7 @@ export function HouseCheckInCard({
         ) : null}
       </div>
 
-      <div className="house-checkin__block house-checkin__block--last">
+      <div className="house-checkin__block">
         <CheckInRow
           label="Reception"
           value={receptionHours}
@@ -231,6 +186,41 @@ export function HouseCheckInCard({
           Call reception
         </a>
       </div>
+
+      {hasEmergency ? (
+        <div
+          className="house-checkin__block house-checkin__block--emergency house-checkin__block--last"
+          aria-labelledby="checkin-emergency"
+        >
+          <div className="house-checkin__emergency-head">
+            <p id="checkin-emergency" className="house-checkin__emergency-title">
+              Exit &amp; emergency
+            </p>
+            <StatusChip tone="warning">Know this</StatusChip>
+          </div>
+          {emergencyContact?.trim() ? (
+            <CheckInRow
+              label="Emergency contact"
+              value={emergencyContact}
+              copyValue={emergencyContact}
+              mono
+            />
+          ) : null}
+          {evacuationGuidance?.trim() ? (
+            <p className="house-checkin__note house-checkin__note--emergency">
+              {evacuationGuidance}
+            </p>
+          ) : null}
+          {emergencyContact?.trim() ? (
+            <a
+              href={`tel:${emergencyContact.replace(/\s/g, "")}`}
+              className="house-checkin__call house-checkin__call--emergency"
+            >
+              Call emergency contact
+            </a>
+          ) : null}
+        </div>
+      ) : null}
 
       <Link href="/guest/info" className="house-checkin__guide-link">
         <span>

@@ -58,6 +58,11 @@ import { beds as allBeds, rooms as allRooms, verifyStaffAccess } from "@/data/de
 import { guestInfoHref, STAFF_SESSION_COOKIE } from "@/lib/guest";
 import { resolveHouseOpsModules } from "@/lib/house-ops-modules";
 import {
+  normalizeWheelSlices,
+  WHEEL_SLICE_MAX,
+  type WheelSlice,
+} from "@/lib/wheel-config";
+import {
   hasStaffCapability,
   isStaffRole,
   staffHomePath,
@@ -89,6 +94,8 @@ export type StaffAccessState = {
 export type StaffFormState = {
   error?: string;
   success?: string;
+  /** Stay PIN revealed at check-in — show big for desk handoff. */
+  pin?: string;
 };
 
 export type StaffSession = {
@@ -273,6 +280,40 @@ export async function saveHouseOpsModules(
   updateHouseOpsModules(hostelId, patch);
   revalidateGuestAndStaff();
   return { success: "House ops modules saved." };
+}
+
+export async function saveWheelConfig(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("admin");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const countRaw = Number(formData.get("sliceCount") ?? 0);
+  const count = Number.isFinite(countRaw)
+    ? Math.min(WHEEL_SLICE_MAX, Math.max(0, Math.floor(countRaw)))
+    : 0;
+
+  const raw: Partial<WheelSlice>[] = [];
+  for (let i = 0; i < count; i++) {
+    raw.push({
+      id: String(formData.get(`id_${i}`) ?? "").trim(),
+      label: String(formData.get(`label_${i}`) ?? ""),
+      detail: String(formData.get(`detail_${i}`) ?? ""),
+      icon: String(formData.get(`icon_${i}`) ?? "gift") as WheelSlice["icon"],
+      color: String(formData.get(`color_${i}`) ?? ""),
+    });
+  }
+
+  const normalized = normalizeWheelSlices(raw);
+  if (!normalized.ok) return { error: normalized.error };
+
+  updateHostelProfile(hostelId, {
+    wheelConfig: { slices: normalized.slices },
+  });
+  revalidateGuestAndStaff();
+  return { success: "Reward wheel prizes saved." };
 }
 
 function requireModule(
@@ -542,7 +583,8 @@ export async function authoriseGuestCheckIn(
   await markReservationCheckedInByStay(stayId);
   revalidateGuestAndStaff();
   return {
-    success: "Guest checked in — House, Info, Out, and People are unlocked on their phone.",
+    success: "Guest checked in — hand them this PIN.",
+    pin: stay.demoPin,
   };
 }
 
@@ -1276,7 +1318,7 @@ export async function assignStaffReservationBed(
 
   revalidateGuestAndStaff();
   return {
-    success: `Bed assigned for ${result.reservation.guestName} — PIN ${result.pin}.`,
+    success: `Bed assigned for ${result.reservation.guestName} — PIN issued at check-in.`,
   };
 }
 
@@ -1301,7 +1343,8 @@ export async function checkInStaffReservation(
 
   revalidateGuestAndStaff();
   return {
-    success: `${updated.guestName} checked in — guest app unlocked.`,
+    success: `${updated.reservation.guestName} checked in — hand them this PIN.`,
+    pin: updated.pin,
   };
 }
 

@@ -54,7 +54,7 @@ export default async function GuestHousePage() {
   const checkoutLabel = formatStayDate(stay.checkOut);
 
   return (
-    <GuestPageShell hostelId={hostel.id}>
+    <GuestPageShell hostelId={hostel.id} stayId={stay.id} chapter="house">
       <div className="guest-house guest-house--checkin">
         <HouseAsideHeader
           hostelId={hostel.id}

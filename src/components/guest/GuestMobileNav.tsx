@@ -7,34 +7,38 @@ const items = [
   {
     href: "/guest",
     label: "House",
-    chapter: "house",
+    chapter: "house" as const,
     match: (p: string) => p === "/guest",
   },
   {
     href: "/guest/info",
     label: "Info",
-    chapter: "info",
+    chapter: "info" as const,
     match: (p: string) => p.startsWith("/guest/info"),
   },
   {
     href: "/guest/out",
     label: "Out",
-    chapter: "out",
+    chapter: "out" as const,
     match: (p: string) =>
-      p.startsWith("/guest/out") ||
-      p.startsWith("/guest/explore") ||
-      p.startsWith("/guest/events"),
+      p.startsWith("/guest/out") || p.startsWith("/guest/explore"),
+  },
+  {
+    href: "/guest/events",
+    label: "Events",
+    chapter: "events" as const,
+    match: (p: string) => p.startsWith("/guest/events"),
   },
   {
     href: "/guest/meet",
     label: "People",
-    chapter: "people",
+    chapter: "people" as const,
     match: (p: string) => p.startsWith("/guest/meet"),
   },
   {
     href: "/guest/you",
     label: "You",
-    chapter: "you",
+    chapter: "you" as const,
     match: (p: string) => p.startsWith("/guest/you"),
   },
 ] as const;
@@ -81,6 +85,14 @@ function NavIcon({ chapter }: { chapter: Chapter }) {
             fill="currentColor"
             stroke="none"
           />
+        </svg>
+      );
+    case "events":
+      return (
+        <svg {...common}>
+          <rect x="3.5" y="5" width="17" height="15" rx="2" />
+          <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+          <path d="M8 13h3M13 13h3M8 16.5h3" />
         </svg>
       );
     case "people":

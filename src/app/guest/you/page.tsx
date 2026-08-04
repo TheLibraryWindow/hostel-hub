@@ -9,6 +9,7 @@ import { getStayBundle, getTravellerById } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
 import { isStayUnlocked } from "@/data/demo/stay-store";
 import { getGuestStayId } from "@/lib/guest-actions";
+import { resolveWheelSlices } from "@/lib/wheel-config";
 import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
@@ -45,7 +46,7 @@ export default async function GuestYouPage() {
     .filter((row): row is NonNullable<typeof row> => row !== null);
 
   return (
-    <GuestPageShell hostelId={hostel.id}>
+    <GuestPageShell hostelId={hostel.id} stayId={stay.id} chapter="you">
       <TravellerProfile
         traveller={traveller}
         hostelId={hostel.id}
@@ -55,7 +56,11 @@ export default async function GuestYouPage() {
         checkOut={stay.checkOut}
         ownPosts={ownPosts}
         badgesSlot={
-          <YouRewardsPanel stayId={stay.id} hostelId={hostel.id} />
+          <YouRewardsPanel
+            stayId={stay.id}
+            hostelId={hostel.id}
+            slices={resolveWheelSlices(hostel)}
+          />
         }
       />
 

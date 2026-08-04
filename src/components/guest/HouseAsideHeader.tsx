@@ -25,7 +25,7 @@ export function HouseAsideHeader({
         <StatusChip tone="success">Checked in</StatusChip>
       </div>
       <h1 className="mt-2 type-page">
-        {greeting}, {firstName}.
+        {`${greeting.trim()}, ${firstName.trim()}.`}
       </h1>
       <p className="mt-2 type-body text-text-secondary">
         <HostelDisplayName hostelId={hostelId} fallback={fallbackName} /> ·{" "}

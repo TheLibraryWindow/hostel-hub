@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { StaffHeadingWithInfo } from "@/components/staff/StaffInfoTip";
+import { StaffWheelConfigForm } from "@/components/staff/StaffWheelConfigForm";
 import {
   COLOUR_PALETTES,
   DEFAULT_DISPLAY_NAME,
@@ -12,18 +13,27 @@ import {
   subscribeGuestAppearance,
   type GuestAppearance,
 } from "@/data/demo/guest-appearance";
+import type { WheelSlice } from "@/lib/wheel-config";
 
-export function StaffAppearanceForm({ hostelId }: { hostelId: string }) {
+export function StaffAppearanceForm({
+  hostelId,
+  wheelSlices,
+}: {
+  hostelId: string;
+  wheelSlices: WheelSlice[];
+}) {
   const [appearance, setAppearance] = useState<GuestAppearance>(() =>
     getGuestAppearance(hostelId),
   );
   const [advanced, setAdvanced] = useState(false);
+  const [prizesOpen, setPrizesOpen] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     const next = getGuestAppearance(hostelId);
     setAppearance(next);
     setAdvanced(next.paletteId === "custom");
+    setPrizesOpen(next.wheelEnabled);
     return subscribeGuestAppearance(hostelId, (a) => {
       setAppearance(a);
     });
@@ -230,7 +240,7 @@ export function StaffAppearanceForm({ hostelId }: { hostelId: string }) {
               <div>
                 <span>Reward wheel</span>
                 <p className="staff-hint">
-                  Hidden on You when off (badges can still show).
+                  Hidden on You when off. Turn on to edit prizes.
                 </p>
               </div>
               <button
@@ -238,12 +248,41 @@ export function StaffAppearanceForm({ hostelId }: { hostelId: string }) {
                 role="switch"
                 aria-checked={appearance.wheelEnabled}
                 className={`staff-switch${appearance.wheelEnabled ? " staff-switch--on" : ""}`}
-                onClick={() => save({ wheelEnabled: !appearance.wheelEnabled })}
+                onClick={() => {
+                  const next = !appearance.wheelEnabled;
+                  save({ wheelEnabled: next });
+                  setPrizesOpen(next);
+                }}
               >
                 <span className="staff-switch__knob" />
               </button>
             </div>
           </div>
+
+          {appearance.wheelEnabled ? (
+            <div className="staff-wheel-under mt-4">
+              <button
+                type="button"
+                className="staff-ops__ghost staff-wheel-under__toggle"
+                aria-expanded={prizesOpen}
+                onClick={() => setPrizesOpen((open) => !open)}
+              >
+                {prizesOpen ? "Hide prizes" : "Customise prizes"}
+              </button>
+              {prizesOpen ? (
+                <div className="staff-wheel-under__panel mt-4">
+                  <p className="staff-hint mb-4">
+                    Labels, colours, icons, and claim text — 4 to 8 slices.
+                    Guests see these on You after they unlock the wheel.
+                  </p>
+                  <StaffWheelConfigForm
+                    key={JSON.stringify(wheelSlices)}
+                    initialSlices={wheelSlices}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="staff-panel__footer">
             <p className="staff-hint">

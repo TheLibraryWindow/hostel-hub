@@ -46,7 +46,7 @@ export default async function GuestMeetPage() {
   });
 
   return (
-    <GuestPageShell hostelId={hostel.id}>
+    <GuestPageShell hostelId={hostel.id} stayId={stay.id} chapter="people">
       <div className="guest-meet">
         <MeetFeedClient
           hostelName={hostel.name}

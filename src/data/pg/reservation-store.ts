@@ -32,6 +32,8 @@ function toDomain(row: PgReservation): Reservation {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     isSimulation: row.isSimulation || undefined,
+    tripToken: row.tripToken ?? undefined,
+    guestEmail: row.guestEmail ?? undefined,
   };
 }
 
@@ -63,6 +65,8 @@ export async function createReservationPg(input: {
   externalId?: string | null;
   notes?: string;
   isSimulation?: boolean;
+  tripToken?: string;
+  guestEmail?: string;
 }): Promise<Reservation> {
   const row = await prisma.reservation.create({
     data: {
@@ -77,6 +81,8 @@ export async function createReservationPg(input: {
       status: PgStatus.expected,
       notes: input.notes?.trim() || null,
       isSimulation: Boolean(input.isSimulation),
+      tripToken: input.tripToken ?? null,
+      guestEmail: input.guestEmail?.trim() || null,
     },
   });
   return toDomain(row);
@@ -161,6 +167,7 @@ export async function assignReservationBedPg(
     checkIn: reservation.arrivalAt,
     checkOut: reservation.departureAt,
     status: "upcoming",
+    deferPin: true,
   });
 
   const row = await prisma.reservation.update({
@@ -173,12 +180,12 @@ export async function assignReservationBedPg(
     },
   });
 
-  return { reservation: toDomain(row), pin: stay.demoPin };
+  return { reservation: toDomain(row), pin: "" };
 }
 
 export async function checkInReservationPg(
   reservationId: string,
-): Promise<Reservation | null> {
+): Promise<{ reservation: Reservation; pin: string } | null> {
   const reservation = await getReservationPg(reservationId);
   if (!reservation?.stayId || reservation.status === "cancelled") return null;
 
@@ -189,7 +196,18 @@ export async function checkInReservationPg(
     where: { id: reservationId },
     data: { status: PgStatus.checked_in },
   });
-  return toDomain(row);
+  return { reservation: toDomain(row), pin: stay.demoPin };
+}
+
+export async function findReservationByTripTokenPg(
+  token: string,
+): Promise<Reservation | null> {
+  const trimmed = token.trim();
+  if (!trimmed) return null;
+  const row = await prisma.reservation.findUnique({
+    where: { tripToken: trimmed },
+  });
+  return row ? toDomain(row) : null;
 }
 
 export async function markReservationCheckedInByStayPg(

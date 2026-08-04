@@ -83,6 +83,16 @@ export interface Hostel {
   subscriptionTier?: SubscriptionTier;
   /** Which House ops panels are enabled for this hostel. */
   houseOpsModules?: HouseOpsModules;
+  /** Custom house reward wheel slices (Admin → Appearance). */
+  wheelConfig?: {
+    slices: {
+      id: string;
+      label: string;
+      detail: string;
+      icon: string;
+      color: string;
+    }[];
+  };
 }
 
 export interface Room {
@@ -170,6 +180,13 @@ export interface Reservation {
   updatedAt: string;
   /** Honest demo labelling for mock OTA imports. */
   isSimulation?: boolean;
+  /**
+   * Pre-arrival trip link token — guest can open HostelHub before the desk
+   * issues a PIN (sales demo + future email confirmations).
+   */
+  tripToken?: string;
+  /** Confirmation email shown in the sales pitch (not used for auth). */
+  guestEmail?: string;
 }
 
 export interface Announcement {
