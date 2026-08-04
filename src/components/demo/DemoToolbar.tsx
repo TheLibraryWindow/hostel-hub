@@ -142,7 +142,7 @@ export function DemoToolbar({
         {nativeNarrow ? " · native phone" : ""}
         {" · "}
         <Link href="/demo" className="underline underline-offset-2">
-          Sales demo
+          Walkthrough
         </Link>
         {" · "}
         <Link href="/" className="underline underline-offset-2">

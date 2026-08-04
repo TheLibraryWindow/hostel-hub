@@ -34,7 +34,7 @@ export default async function GuestEventsPage() {
 
   return (
     <GuestPageShell hostelId={hostel.id} stayId={stayId} chapter="events">
-      <div className="guest-events animate-fade-rise">
+      <div className="guest-events animate-fade-rise" data-tour="guest-events">
         <header className="mb-5">
           <p className="type-label text-text-muted">Events</p>
           <h1 className="type-page mt-2">What’s on</h1>

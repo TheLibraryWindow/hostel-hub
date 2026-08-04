@@ -57,7 +57,7 @@ export function GuestAccessForm({
     initialPin?.trim() || (hasInvitePrefill ? "" : DEMO_STAY_PIN);
 
   return (
-    <div className="guest-access__stack mt-7 space-y-6">
+    <div className="guest-access__stack mt-7 space-y-6" data-tour="guest-access-form">
       {!hasInvitePrefill ? (
         <form action={action} className="guest-access__demo-enter">
           <input type="hidden" name="hostelCode" value={DEMO_HOSTEL_CODE} />

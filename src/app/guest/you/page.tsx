@@ -47,22 +47,24 @@ export default async function GuestYouPage() {
 
   return (
     <GuestPageShell hostelId={hostel.id} stayId={stay.id} chapter="you">
-      <TravellerProfile
-        traveller={traveller}
-        hostelId={hostel.id}
-        hostelName={hostel.name}
-        city={hostel.city}
-        checkIn={stay.checkIn}
-        checkOut={stay.checkOut}
-        ownPosts={ownPosts}
-        badgesSlot={
-          <YouRewardsPanel
-            stayId={stay.id}
-            hostelId={hostel.id}
-            slices={resolveWheelSlices(hostel)}
-          />
-        }
-      />
+      <div data-tour="guest-you">
+        <TravellerProfile
+          traveller={traveller}
+          hostelId={hostel.id}
+          hostelName={hostel.name}
+          city={hostel.city}
+          checkIn={stay.checkIn}
+          checkOut={stay.checkOut}
+          ownPosts={ownPosts}
+          badgesSlot={
+            <YouRewardsPanel
+              stayId={stay.id}
+              hostelId={hostel.id}
+              slices={resolveWheelSlices(hostel)}
+            />
+          }
+        />
+      </div>
 
       <ClearStayForm stayId={stay.id} />
     </GuestPageShell>

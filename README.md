@@ -28,21 +28,24 @@ PIN demo desk remains at [/staff/access](http://localhost:3000/staff/access) (ho
 
 When `DATABASE_URL` is set, **Arrivals** bookings and room/bed inventory use Postgres. Guest stays and PINs still create in live-db after bed assign (`USE_LIVE_DB=true`). Without `DATABASE_URL`, Arrivals falls back to the JSON store.
 
-## Sales demo (slideshow)
+## Sales demo (walkthrough)
 
 Open [/demo](http://localhost:3000/demo):
 
-- **Desktop:** full-size phone frame (guest + staff screens in the same chrome)
-- **Phone:** fullscreen coach — no nested device; fade/highlight walks each beat; Next advances
+- Seeds a Garden Hostel booking and opens with a **Booking.com** confirmation stage, then hostel email, then the **live** guest app
+- White coach cards + darkened page spotlight on the relevant UI
+- Desktop layout on desktop, phone layout on phone (DemoToolbar hidden during the tour)
+- Next / Back (or arrow keys); End exits; Replay resets and starts again
 
-**Booking → Check-in → Guest experience → Your desk**
+**Booking → Check-in → Guest experience**
 
-- Arrivals shows several example guests (read-only)
-- Story taps advance: **Enter stay**, **Open our guest app**
-- Product chrome taps show a short preview toast
-- Check-in **grants** the PIN; branding looks like **their** hostel
+1. Booking.com confirmation (stage — not HostelHub)
+2. Hostel email with app link (stage)
+3. Pre-arrival trip (live app, no PIN)
+4. Staff Arrivals: assign bed → check-in grants PIN
+5. Guest access with that PIN
+6. House → Info → Out → Events → People → You
 
-HostelHub / **End demo** exits. Arrow keys / Next advance.
 
 ## Desk demo story (hostel-first GTM)
 
@@ -87,6 +90,7 @@ Garden demo runs as **Pro** so the full ops story is visible.
 | Route | Purpose |
 |-------|---------|
 | `/` | Public entry / brand landing |
+| `/demo` | Guest journey walkthrough (live app + coach cards) |
 | `/guest/access` | Guest PIN login (`?code=` prefills hostel code) |
 | `/guest` | House / trip essentials (or pre-check-in trip info) |
 | `/guest/stay` | Stay essentials |

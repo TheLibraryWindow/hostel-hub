@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { DemoToolbar } from "@/components/demo/DemoToolbar";
+import { WalkthroughHost } from "@/components/demo/WalkthroughHost";
 import { StaffMobileNav } from "@/components/staff/StaffMobileNav";
 import { clearStaffSession } from "@/lib/staff-actions";
 import { STAFF_ADMIN_NAV, STAFF_DESK_NAV } from "@/lib/staff-nav";
@@ -129,6 +130,7 @@ export function StaffPageShell({
           staffRole={staffRole}
         />
       ) : null}
+      <WalkthroughHost />
     </div>
   );
 }

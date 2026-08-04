@@ -120,7 +120,7 @@ export function GuestInfoExperience({
 
   if (cards.length === 0) {
     return (
-      <div className="guest-info animate-fade-rise">
+      <div className="guest-info animate-fade-rise" data-tour="guest-info">
         <header className="guest-info__header">
           <p className="type-label text-text-muted">Info</p>
           <h1 className="type-page mt-2">House guide</h1>
@@ -140,7 +140,7 @@ export function GuestInfoExperience({
   }
 
   return (
-    <div className="guest-info animate-fade-rise">
+    <div className="guest-info animate-fade-rise" data-tour="guest-info">
       <header className="guest-info__header">
         <p className="type-label text-text-muted">Info</p>
         <h1 className="type-page mt-2">House guide</h1>

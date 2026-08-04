@@ -22,17 +22,19 @@ export function PreArrivalTrip({
 
   return (
     <div className="guest-precheck animate-fade-rise">
-      <p className="type-label text-accent-primary">Your trip</p>
-      <h1 className="type-page mt-2">
-        Welcome, {reservation.guestName.split(" ")[0]}
-      </h1>
-      <p className="mt-3 type-body text-text-secondary max-w-prose">
-        You&apos;re booked at{" "}
-        <strong className="text-text-primary">{hostel.name}</strong>. This is
-        your HostelHub trip page — address, dates, and reception. Your stay PIN
-        arrives at the desk when you check in; Wi‑Fi, door notes, Out, and
-        People unlock then.
-      </p>
+      <div data-tour="trip-hero">
+        <p className="type-label text-accent-primary">Your trip</p>
+        <h1 className="type-page mt-2">
+          Welcome, {reservation.guestName.split(" ")[0]}
+        </h1>
+        <p className="mt-3 type-body text-text-secondary max-w-prose">
+          You&apos;re booked at{" "}
+          <strong className="text-text-primary">{hostel.name}</strong>. This is
+          your HostelHub trip page — address, dates, and reception. Your stay PIN
+          arrives at the desk when you check in; Wi‑Fi, door notes, Out, and
+          People unlock then.
+        </p>
+      </div>
 
       <section className="guest-precheck__card mt-8" aria-label="Trip details">
         <p className="type-label text-text-muted">Where</p>
@@ -121,7 +123,11 @@ export function PreArrivalTrip({
         </div>
       )}
 
-      <section className="guest-precheck__card mt-8" aria-label="Locked until check-in">
+      <section
+        className="guest-precheck__card mt-8"
+        aria-label="Locked until check-in"
+        data-tour="trip-locked"
+      >
         <p className="type-label text-text-muted">Opens after check-in</p>
         <ul className="mt-3 space-y-2 type-body-sm text-text-secondary">
           <li>Wi‑Fi and door / key notes</li>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AmbientLights } from "@/components/guest/AmbientLights";
 import { DemoToolbar } from "@/components/demo/DemoToolbar";
+import { WalkthroughHost } from "@/components/demo/WalkthroughHost";
 import { GuestAppearanceProvider } from "@/components/guest/GuestAppearanceProvider";
 import { GuestChapterScrollComplete } from "@/components/guest/GuestChapterScrollComplete";
 import { GuestMobileNav } from "@/components/guest/GuestMobileNav";
@@ -41,6 +42,7 @@ export function GuestPageShell({
               {chapterBeacon}
             </div>
           </div>
+          <WalkthroughHost />
         </div>
       </GuestAppearanceProvider>
     );
@@ -62,6 +64,7 @@ export function GuestPageShell({
             </div>
           </div>
         </div>
+        <WalkthroughHost />
       </div>
     </GuestAppearanceProvider>
   );

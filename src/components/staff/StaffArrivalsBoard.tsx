@@ -269,7 +269,11 @@ export function StaffArrivalsBoard({
 }) {
   return (
     <div className="staff-arrivals__lanes">
-      <section className="staff-panel" aria-labelledby="lane-needs-bed">
+      <section
+        className="staff-panel"
+        aria-labelledby="lane-needs-bed"
+        data-tour="arrivals-needs-bed"
+      >
         <div className="staff-panel__head">
           <h2 id="lane-needs-bed" className="staff-title">
             Needs bed
@@ -357,7 +361,11 @@ export function StaffArrivalsBoard({
         )}
       </section>
 
-      <section className="staff-panel" aria-labelledby="lane-checkin">
+      <section
+        className="staff-panel"
+        aria-labelledby="lane-checkin"
+        data-tour="arrivals-checkin"
+      >
         <div className="staff-panel__head">
           <h2 id="lane-checkin" className="staff-title">
             Arriving now · check in

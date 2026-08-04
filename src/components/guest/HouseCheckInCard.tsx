@@ -101,7 +101,11 @@ export function HouseCheckInCard({
     Boolean(emergencyContact?.trim()) || Boolean(evacuationGuidance?.trim());
 
   return (
-    <section className="house-checkin animate-fade-rise" aria-label="Your check-in card">
+    <section
+      className="house-checkin animate-fade-rise"
+      aria-label="Your check-in card"
+      data-tour="house-checkin"
+    >
       <header className="house-checkin__head">
         <div className="flex flex-wrap items-center gap-2">
           <p className="type-label text-text-muted">Check-in card</p>

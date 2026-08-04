@@ -9,6 +9,7 @@ export function ClearStayForm({ stayId }: { stayId: string }) {
       action={clearGuestSession}
       onSubmit={() => clearHouseRewards(stayId)}
       className="mt-8"
+      data-tour="guest-clear-stay"
     >
       <button
         type="submit"

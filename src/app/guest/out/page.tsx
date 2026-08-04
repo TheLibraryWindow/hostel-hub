@@ -73,15 +73,17 @@ export default async function GuestOutPage({
       stayId={stayId}
       chapter="out"
     >
-      <OutExperience
-        hostel={hostel}
-        places={places}
-        events={hostelEvents}
-        initialLayer={initialLayer}
-        initialView={initialView}
-        initialEventId={initialEventId}
-        initialPlaceId={initialPlaceId}
-      />
+      <div data-tour="guest-out" className="h-full min-h-0">
+        <OutExperience
+          hostel={hostel}
+          places={places}
+          events={hostelEvents}
+          initialLayer={initialLayer}
+          initialView={initialView}
+          initialEventId={initialEventId}
+          initialPlaceId={initialPlaceId}
+        />
+      </div>
     </GuestPageShell>
   );
 }

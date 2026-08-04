@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
-import { SalesPitchTheater } from "@/components/demo/SalesPitchTheater";
+import { AppWalkthrough } from "@/components/demo/AppWalkthrough";
 
 export const metadata: Metadata = {
   title: "Demo · HostelHub",
 };
 
-/** Full-screen slideshow: booking → email → trip → desk PIN → unlock. */
+/** Seeds a booking and walks the live guest journey with coach cards. */
 export default function SalesDemoPage() {
-  return (
-    <div className="pitch-page min-h-full">
-      <SalesPitchTheater />
-    </div>
-  );
+  return <AppWalkthrough />;
 }
