@@ -8,6 +8,8 @@ import {
   useState,
   useTransition,
 } from "react";
+import { createPortal } from "react-dom";
+import { HostelChatWidget } from "@/components/chat/HostelChatWidget";
 import { WalkthroughCoach } from "@/components/demo/WalkthroughCoach";
 import {
   clearWalkthroughClient,
@@ -24,7 +26,30 @@ import {
   walkthroughAssignBed,
   walkthroughCheckIn,
   walkthroughSignInGuest,
+  type WalkthroughActionResult,
 } from "@/lib/walkthrough-actions";
+
+const FADE_MS = 220;
+const SETTLE_MS = 80;
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+function applyActionResult(
+  state: WalkthroughState,
+  result: WalkthroughActionResult,
+): WalkthroughState {
+  return {
+    ...state,
+    reservationId: result.reservationId ?? state.reservationId,
+    tripToken: result.tripToken ?? state.tripToken,
+    tripPath: result.tripPath ?? state.tripPath,
+    pin: result.pin || state.pin,
+  };
+}
 
 async function runEnsures(
   state: WalkthroughState,
@@ -44,19 +69,29 @@ async function runEnsures(
       if (result.error) return { state: next, error: result.error };
     }
     if (ensure === "assign-bed") {
-      const result = await walkthroughAssignBed(next.reservationId);
+      const result = await walkthroughAssignBed(
+        next.reservationId,
+        next.tripToken,
+      );
       if (result.error) return { state: next, error: result.error };
+      next = applyActionResult(next, result);
     }
     if (ensure === "check-in") {
-      const result = await walkthroughCheckIn(next.reservationId);
+      const result = await walkthroughCheckIn(
+        next.reservationId,
+        next.tripToken,
+      );
       if (result.error) return { state: next, error: result.error };
-      if (result.pin) next = { ...next, pin: result.pin };
+      next = applyActionResult(next, result);
     }
     if (ensure === "guest-session") {
       if (!next.pin) {
-        const checked = await walkthroughCheckIn(next.reservationId);
+        const checked = await walkthroughCheckIn(
+          next.reservationId,
+          next.tripToken,
+        );
         if (checked.error) return { state: next, error: checked.error };
-        if (checked.pin) next = { ...next, pin: checked.pin };
+        next = applyActionResult(next, checked);
       }
       const result = await walkthroughSignInGuest(next.pin);
       if (result.error) return { state: next, error: result.error };
@@ -72,14 +107,35 @@ export function WalkthroughHost() {
   const [error, setError] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
   const [hydrated, setHydrated] = useState(false);
+  const [fading, setFading] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const stateRef = useRef(state);
   stateRef.current = state;
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
     const loaded = loadWalkthroughState();
+    const root = document.documentElement;
     if (loaded) {
       setState(loaded);
-      document.documentElement.classList.add("walkthrough-active");
+      root.classList.add("walkthrough-active");
+      // Stage pages omit DemoToolbar — still apply saved phone/desktop frame.
+      const view = window.localStorage.getItem("hh_demo_viewport");
+      const narrow = window.matchMedia("(max-width: 480px)").matches;
+      root.classList.remove("demo-view-phone", "demo-view-desktop");
+      if (narrow) {
+        root.classList.add("demo-view-desktop");
+      } else {
+        root.classList.add(
+          view === "phone" ? "demo-view-phone" : "demo-view-desktop",
+        );
+      }
+    } else {
+      // Clear a stuck class from a prior session (storage cleared, class left).
+      root.classList.remove("walkthrough-active");
     }
     setHydrated(true);
   }, []);
@@ -92,9 +148,14 @@ export function WalkthroughHost() {
           0,
           Math.min(WALKTHROUGH_STEPS.length - 1, nextIndex),
         );
+
+        setFading(true);
+        await sleep(FADE_MS);
+
         const prepared = await runEnsures(base, clamped);
         if (prepared.error) {
           setError(prepared.error);
+          setFading(false);
           return;
         }
         const nextState = { ...prepared.state, stepIndex: clamped };
@@ -103,6 +164,9 @@ export function WalkthroughHost() {
         const step = WALKTHROUGH_STEPS[clamped];
         router.push(step.path(nextState));
         router.refresh();
+
+        await sleep(SETTLE_MS);
+        setFading(false);
       });
     },
     [router],
@@ -139,43 +203,69 @@ export function WalkthroughHost() {
   const step = WALKTHROUGH_STEPS[state.stepIndex];
   if (!step) return null;
 
+  const isLast = state.stepIndex === WALKTHROUGH_STEPS.length - 1;
+
   const showPin =
     Boolean(state.pin) &&
     (step.id === "guest-access" || step.id === "guest-house");
 
+  const fadeOverlay = mounted ? (
+    createPortal(
+      <div
+        className={`walkthrough-step-fade${fading ? " is-active" : ""}`}
+        aria-hidden
+      />,
+      document.body,
+    )
+  ) : null;
+
   return (
-    <WalkthroughCoach
-      title={step.title}
-      body={step.body}
-      stepIndex={state.stepIndex}
-      stepCount={WALKTHROUGH_STEPS.length}
-      pin={showPin ? state.pin : undefined}
-      spotlight={step.spotlight}
-      isFirst={state.stepIndex === 0}
-      isLast={state.stepIndex === WALKTHROUGH_STEPS.length - 1}
-      busy={busy}
-      error={error}
-      onBack={() => goToStep(state.stepIndex - 1, state)}
-      onNext={() => goToStep(state.stepIndex + 1, state)}
-      onEnd={() => {
-        clearWalkthroughClient();
-        setState(null);
-        void endWalkthrough();
-      }}
-      onReplay={() => {
-        startBusy(async () => {
-          setError(null);
-          const result = await restartWalkthrough();
-          if (result.error || !result.state) {
-            setError(result.error ?? "Couldn’t restart the walkthrough.");
-            return;
-          }
-          saveWalkthroughState(result.state);
-          setState(result.state);
-          router.push(WALKTHROUGH_STEPS[0].path(result.state));
-          router.refresh();
-        });
-      }}
-    />
+    <>
+      {fadeOverlay}
+      <WalkthroughCoach
+        title={step.title}
+        body={step.body}
+        stepIndex={state.stepIndex}
+        stepCount={WALKTHROUGH_STEPS.length}
+        pin={showPin ? state.pin : undefined}
+        spotlight={step.spotlight}
+        isFirst={state.stepIndex === 0}
+        isLast={isLast}
+        busy={busy}
+        error={error}
+        onBack={() => goToStep(state.stepIndex - 1, state)}
+        onNext={() => goToStep(state.stepIndex + 1, state)}
+        onEnd={() => {
+          clearWalkthroughClient();
+          setState(null);
+          void endWalkthrough();
+        }}
+        onReplay={() => {
+          startBusy(async () => {
+            setError(null);
+            setFading(true);
+            await sleep(FADE_MS);
+            const result = await restartWalkthrough();
+            if (result.error || !result.state) {
+              setError(result.error ?? "Couldn’t restart the walkthrough.");
+              setFading(false);
+              return;
+            }
+            saveWalkthroughState(result.state);
+            setState(result.state);
+            router.push(WALKTHROUGH_STEPS[0].path(result.state));
+            router.refresh();
+            await sleep(SETTLE_MS);
+            setFading(false);
+          });
+        }}
+      />
+      {isLast ? (
+        <HostelChatWidget
+          autoOpen
+          greeting="Any questions about what you just saw? I’m the HostelHub face — ask me anything."
+        />
+      ) : null}
+    </>
   );
 }

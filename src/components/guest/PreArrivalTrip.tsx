@@ -22,7 +22,7 @@ export function PreArrivalTrip({
 
   return (
     <div className="guest-precheck animate-fade-rise">
-      <div data-tour="trip-hero">
+      <div data-tour="trip-hero" className="w-full">
         <p className="type-label text-accent-primary">Your trip</p>
         <h1 className="type-page mt-2">
           Welcome, {reservation.guestName.split(" ")[0]}

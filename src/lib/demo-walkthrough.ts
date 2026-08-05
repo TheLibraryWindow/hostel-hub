@@ -154,8 +154,8 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   },
   {
     id: "guest-end",
-    title: "End of the stay",
-    body: "They can clear this device when they leave. The bed frees up for the next arrival.",
+    title: "Any questions?",
+    body: "That’s the stay — clear the device when they leave. Chat with the hostel face if anything’s unclear.",
     spotlight: "guest-clear-stay",
     path: () => "/guest/you",
     ensure: ["guest-session"],

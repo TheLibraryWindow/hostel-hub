@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import {
   assignReservationBed,
   checkInReservation,
+  findReservationByTripToken,
   getReservation,
   listFreeBedsForHostel,
   listReservationsForHostel,
@@ -17,12 +18,14 @@ import {
   type SalesBookState,
 } from "@/lib/sales-demo-actions";
 import {
+  guestTripPath,
   isSalesDemoExternalId,
   SALES_DEMO_HOSTEL_CODE,
   SALES_DEMO_HOSTEL_ID,
 } from "@/lib/sales-demo";
 import { GUEST_SESSION_COOKIE, STAFF_SESSION_COOKIE } from "@/lib/guest";
 import type { WalkthroughState } from "@/lib/demo-walkthrough";
+import type { Reservation } from "@/lib/types";
 
 export type WalkthroughStartResult = {
   error?: string;
@@ -33,7 +36,71 @@ export type WalkthroughActionResult = {
   error?: string;
   pin?: string;
   reservationId?: string;
+  /** When a stale id was repaired, callers should persist these. */
+  tripToken?: string;
+  tripPath?: string;
 };
+
+function isActiveWalkthroughReservation(
+  reservation: Reservation | null | undefined,
+): reservation is Reservation {
+  return Boolean(
+    reservation &&
+      reservation.hostelId === SALES_DEMO_HOSTEL_ID &&
+      reservation.status !== "cancelled",
+  );
+}
+
+/**
+ * Prefer the walkthrough state's reservationId; if it's missing, cancelled, or
+ * from another hostel (stale after replay/reset), resolve the live sales-demo
+ * booking by tripToken then by sales_demo_* externalId.
+ */
+async function resolveWalkthroughReservation(
+  reservationId: string,
+  tripToken?: string,
+): Promise<Reservation | null> {
+  const byId = await getReservation(reservationId);
+  if (isActiveWalkthroughReservation(byId)) return byId;
+
+  const token = tripToken?.trim();
+  if (token) {
+    const byToken = await findReservationByTripToken(token);
+    if (isActiveWalkthroughReservation(byToken)) return byToken;
+  }
+
+  const list = await listReservationsForHostel(SALES_DEMO_HOSTEL_ID);
+  const active = list
+    .filter(
+      (r) =>
+        isSalesDemoExternalId(r.externalId) && r.status !== "cancelled",
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  return active[0] ?? null;
+}
+
+function pinFromStay(stayId: string | undefined): string {
+  if (!stayId) return "";
+  const stay = getLiveStay(stayId);
+  return stay?.demoPin && /^\d{6}$/.test(stay.demoPin) ? stay.demoPin : "";
+}
+
+function reservationResultFields(
+  reservation: Reservation,
+): Pick<WalkthroughActionResult, "reservationId" | "tripToken" | "tripPath"> {
+  return {
+    reservationId: reservation.id,
+    ...(reservation.tripToken
+      ? {
+          tripToken: reservation.tripToken,
+          tripPath: guestTripPath(reservation.tripToken),
+        }
+      : {}),
+  };
+}
 
 function revalidateWalkthroughPaths() {
   revalidatePath("/demo");
@@ -127,15 +194,26 @@ export async function clearWalkthroughGuestSession(): Promise<WalkthroughActionR
 
 export async function walkthroughAssignBed(
   reservationId: string,
+  tripToken?: string,
 ): Promise<WalkthroughActionResult> {
   await setStaffOwnerSession();
-  const reservation = await getReservation(reservationId);
-  if (!reservation || reservation.hostelId !== SALES_DEMO_HOSTEL_ID) {
+  const reservation = await resolveWalkthroughReservation(
+    reservationId,
+    tripToken,
+  );
+  if (!reservation) {
     return { error: "Demo reservation not found." };
   }
-  if (reservation.status === "assigned" || reservation.status === "checked_in") {
-    return { reservationId };
+
+  // Already past assign (UI or prior Next) — succeed quietly.
+  if (
+    reservation.status === "assigned" ||
+    reservation.status === "checked_in" ||
+    Boolean(reservation.bedId)
+  ) {
+    return reservationResultFields(reservation);
   }
+
   if (reservation.status !== "expected") {
     return { error: "That booking isn’t waiting for a bed." };
   }
@@ -146,46 +224,80 @@ export async function walkthroughAssignBed(
     return { error: "No free beds — free a bed or reset the demo." };
   }
 
-  const result = await assignReservationBed(reservationId, bed.bedId);
+  const result = await assignReservationBed(reservation.id, bed.bedId);
   if (!result) {
+    // Race: another path assigned while we looked — treat as success if so.
+    const again = await getReservation(reservation.id);
+    if (
+      again &&
+      (again.status === "assigned" ||
+        again.status === "checked_in" ||
+        Boolean(again.bedId))
+    ) {
+      return reservationResultFields(again);
+    }
     return { error: "Couldn’t assign a bed for the walkthrough." };
   }
 
   revalidateWalkthroughPaths();
-  return { reservationId };
+  return reservationResultFields(result.reservation);
 }
 
 export async function walkthroughCheckIn(
   reservationId: string,
+  tripToken?: string,
 ): Promise<WalkthroughActionResult> {
   await setStaffOwnerSession();
-  let reservation = await getReservation(reservationId);
-  if (!reservation || reservation.hostelId !== SALES_DEMO_HOSTEL_ID) {
+  let reservation = await resolveWalkthroughReservation(
+    reservationId,
+    tripToken,
+  );
+  if (!reservation) {
     return { error: "Demo reservation not found." };
   }
 
-  if (reservation.status === "expected") {
-    const assigned = await walkthroughAssignBed(reservationId);
-    if (assigned.error) return assigned;
-    reservation = await getReservation(reservationId);
-    if (!reservation) return { error: "Demo reservation missing after assign." };
-  }
-
   if (reservation.status === "checked_in") {
-    const stay = reservation.stayId ? getLiveStay(reservation.stayId) : null;
     return {
-      reservationId,
-      pin: stay?.demoPin && /^\d{6}$/.test(stay.demoPin) ? stay.demoPin : "",
+      ...reservationResultFields(reservation),
+      pin: pinFromStay(reservation.stayId),
     };
   }
 
-  const updated = await checkInReservation(reservationId);
+  if (reservation.status === "expected" || !reservation.bedId) {
+    const assigned = await walkthroughAssignBed(reservation.id, tripToken);
+    if (assigned.error) return assigned;
+    reservation =
+      (await getReservation(assigned.reservationId ?? reservation.id)) ?? null;
+    if (!reservation) {
+      return { error: "Demo reservation missing after assign." };
+    }
+  }
+
+  if (reservation.status === "checked_in") {
+    return {
+      ...reservationResultFields(reservation),
+      pin: pinFromStay(reservation.stayId),
+    };
+  }
+
+  const updated = await checkInReservation(reservation.id);
   if (!updated) {
+    // Already checked in via desk UI, or stay already active.
+    const again = await getReservation(reservation.id);
+    if (again?.status === "checked_in") {
+      return {
+        ...reservationResultFields(again),
+        pin: pinFromStay(again.stayId),
+      };
+    }
     return { error: "Assign a bed first, then check them in." };
   }
 
   revalidateWalkthroughPaths();
-  return { reservationId, pin: updated.pin };
+  return {
+    ...reservationResultFields(updated.reservation),
+    pin: updated.pin,
+  };
 }
 
 /** Sign the walkthrough guest in with the minted PIN (no redirect). */
