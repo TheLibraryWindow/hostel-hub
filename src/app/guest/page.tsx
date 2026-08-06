@@ -8,6 +8,7 @@ import { HouseAsideHeader } from "@/components/guest/HouseAsideHeader";
 import { HouseCheckInCard } from "@/components/guest/HouseCheckInCard";
 import { NextOutCard, NextOutFallback } from "@/components/guest/NextOutCard";
 import { PreCheckInTrip } from "@/components/guest/PreCheckInTrip";
+import { StatusChip } from "@/components/ui/StatusChip";
 import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
 import { isStayUnlocked, stayBalanceDue } from "@/data/demo/stay-store";
@@ -25,9 +26,23 @@ export const metadata: Metadata = {
   title: "House",
 };
 
-export default async function GuestHousePage() {
+function payStatusMessage(pay?: string): string | null {
+  if (pay === "success") return "Payment received — your stay balance is settled.";
+  if (pay === "already") return "Nothing left to pay on this stay.";
+  if (pay === "cancelled") return "Payment cancelled — you can try again anytime.";
+  return null;
+}
+
+export default async function GuestHousePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pay?: string }>;
+}) {
   const stayId = await getGuestStayId();
   if (!stayId) redirect("/guest/access");
+
+  const { pay } = await searchParams;
+  const payMessage = payStatusMessage(pay);
 
   const bundle = getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
@@ -64,6 +79,18 @@ export default async function GuestHousePage() {
           firstName={traveller.firstName}
           nights={nights}
         />
+
+        {payMessage ? (
+          <div
+            className="mt-4 flex flex-wrap items-center gap-2 animate-fade-rise"
+            role="status"
+          >
+            <StatusChip tone={pay === "cancelled" ? "warning" : "success"}>
+              {pay === "cancelled" ? "Payment" : "Paid"}
+            </StatusChip>
+            <p className="type-body-sm text-text-secondary">{payMessage}</p>
+          </div>
+        ) : null}
 
         <div className="mt-5">
           <HouseCheckInCard

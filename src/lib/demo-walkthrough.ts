@@ -2,7 +2,7 @@
 
 export const WALKTHROUGH_COOKIE = "hh_walkthrough";
 /** Bumped when step list changes so old mid-demo sessions don’t land on the wrong beat. */
-export const WALKTHROUGH_STORAGE_KEY = "hh_walkthrough_state_v3";
+export const WALKTHROUGH_STORAGE_KEY = "hh_walkthrough_state_v4";
 /** Stage CTAs (e.g. “Open our guest app”) dispatch this to advance like Next. */
 export const WALKTHROUGH_ADVANCE_EVENT = "hh-walkthrough-advance";
 /** Session-persisted coach drag offset `{ x, y }` in CSS pixels. */
@@ -143,8 +143,8 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "guest-house",
     title: "House opens on their phone",
-    body: "Wi‑Fi, door info, checkout time — and if they still owe money, it shows clearly so they know to pay at reception.",
-    spotlight: "house-checkin",
+    body: "Wi‑Fi, door codes, checkout — and the balance they still owe. Tap Pay now and they settle from the phone; reception doesn’t chase a card.",
+    spotlight: "house-pay",
     path: () => "/guest",
     ensure: ["guest-session"],
   },

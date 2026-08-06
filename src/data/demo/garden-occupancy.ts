@@ -388,7 +388,7 @@ export const gardenStays: Stay[] = ACTIVE_GUEST_SEEDS.map((g, i) => {
     g.id === "trv_jonas"
       ? 24
       : g.id === "trv_maya"
-        ? totalCharge
+        ? 24
         : i % 3 === 0
           ? totalCharge
           : 0;
@@ -416,7 +416,9 @@ export const gardenStays: Stay[] = ACTIVE_GUEST_SEEDS.map((g, i) => {
     folioNote:
       g.id === "trv_jonas"
         ? "Deposit paid · towel fee outstanding"
-        : undefined,
+        : g.id === "trv_maya"
+          ? "Deposit paid online · remainder due — pay from House"
+          : undefined,
   };
 });
 

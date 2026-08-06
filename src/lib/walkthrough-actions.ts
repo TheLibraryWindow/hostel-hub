@@ -122,7 +122,7 @@ function enrichWalkthroughStay(stayId: string | undefined) {
   updateStayFolio(stayId, {
     totalCharge: 48,
     paidAmount: 24,
-    folioNote: "Deposit paid online · €24 left at reception",
+    folioNote: "Deposit paid online · €24 left — pay from House",
   });
   updateTravellerDeskProfile(stay.travellerId, {
     deskNotes: "Demo guest — friendly, first time in Madrid.",

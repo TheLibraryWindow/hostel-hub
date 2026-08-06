@@ -1135,6 +1135,56 @@ select {
   color: var(--text-primary);
 }
 
+.house-checkin__pay {
+  margin-top: 0.75rem;
+}
+
+.house-checkin__pay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.house-checkin__pay-btn:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+}
+
+.house-checkin__pay-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.house-checkin__hint--error {
+  margin-top: 0.45rem;
+  color: var(--error);
+}
+
+.guest-pay__card {
+  padding: 1.1rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: var(--radius-panel, 1rem);
+  background: color-mix(in srgb, #fff7ed 70%, var(--surface-elevated));
+}
+
+.guest-pay__amount {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
 .house-checkin__block {
   padding: 0.85rem 1.15rem;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);

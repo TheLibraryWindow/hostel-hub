@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GuestPayNowButton } from "@/components/guest/GuestPayNowButton";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { StatusChip } from "@/components/ui/StatusChip";
 import type { EntryMethod } from "@/lib/types";
@@ -52,7 +53,7 @@ function CheckInRow({
  * Facility rules live on Info (`/guest/info`).
  */
 export function HouseCheckInCard({
-  stayId: _stayId,
+  stayId,
   roomLabel,
   bedLabel,
   roomHidden,
@@ -96,8 +97,6 @@ export function HouseCheckInCard({
   paymentStatus?: "unpaid" | "partial" | "paid" | "comped";
   folioNote?: string;
 }) {
-  void _stayId;
-
   const nightsCopy =
     nights === 0
       ? "Check-out today"
@@ -110,7 +109,7 @@ export function HouseCheckInCard({
     paymentStatus === "comped"
       ? "Stay comped — nothing due"
       : balanceDue > 0
-        ? `€${balanceDue.toFixed(2)} due at reception`
+        ? `€${balanceDue.toFixed(2)} still due`
         : paymentStatus === "paid" || paymentStatus === "partial"
           ? "Stay balance settled"
           : null;
@@ -144,8 +143,11 @@ export function HouseCheckInCard({
             <p className="house-checkin__hint">{folioNote}</p>
           ) : balanceDue > 0 ? (
             <p className="house-checkin__hint">
-              Pay at reception when you can — card or cash.
+              Pay now on your phone — or with card or cash at reception.
             </p>
+          ) : null}
+          {balanceDue > 0 ? (
+            <GuestPayNowButton stayId={stayId} amountDue={balanceDue} />
           ) : null}
         </div>
       ) : null}
