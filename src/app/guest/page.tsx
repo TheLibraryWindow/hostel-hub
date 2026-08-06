@@ -10,7 +10,7 @@ import { NextOutCard, NextOutFallback } from "@/components/guest/NextOutCard";
 import { PreCheckInTrip } from "@/components/guest/PreCheckInTrip";
 import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
-import { isStayUnlocked } from "@/data/demo/stay-store";
+import { isStayUnlocked, stayBalanceDue } from "@/data/demo/stay-store";
 import { formatStayDate, nightsRemaining } from "@/lib/guest";
 import { buildGuestHome } from "@/lib/guest-home";
 import {
@@ -85,6 +85,9 @@ export default async function GuestHousePage() {
             receptionHours={hostel.receptionHours}
             emergencyContact={hostel.emergencyContact}
             evacuationGuidance={hostel.evacuationGuidance}
+            balanceDue={stayBalanceDue(stay)}
+            paymentStatus={stay.paymentStatus}
+            folioNote={stay.folioNote}
           />
         </div>
 

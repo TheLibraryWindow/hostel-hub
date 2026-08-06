@@ -15,7 +15,10 @@ import {
   countArrivalsNeedingBed,
 } from "@/data/demo/reservation-store";
 import { getActiveStaysForHostel } from "@/data/demo/seed";
-import { getPendingStaysLive } from "@/data/demo/stay-store";
+import {
+  getPendingStaysLive,
+  stayBalanceDue,
+} from "@/data/demo/stay-store";
 import { isSameLocalDay } from "@/lib/guest";
 import {
   hasHouseFloorModules,
@@ -65,6 +68,13 @@ export default async function StaffOverviewPage() {
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const bedCount = allBeds.filter((b) => roomIds.has(b.roomId)).length;
   const occupied = activeStays.length;
+  const occupancyPct =
+    bedCount > 0 ? Math.round((occupied / bedCount) * 100) : 0;
+  const balancesDue = activeStays.filter((s) => stayBalanceDue(s) > 0);
+  const balancesDueTotal = balancesDue.reduce(
+    (sum, s) => sum + stayBalanceDue(s),
+    0,
+  );
 
   const needsBed = await countArrivalsNeedingBed(hostel.id);
   const readyCheckIn = pendingStays.length;
@@ -186,9 +196,31 @@ export default async function StaffOverviewPage() {
             href="/staff/guests"
             className="staff-desk__metric staff-desk__metric-link"
           >
+            <p className="staff-kicker">Occupancy</p>
+            <p className="staff-desk__metric-value">{occupancyPct}%</p>
+            <p className="type-caption">
+              {occupied} of {bedCount} beds tonight
+            </p>
+          </Link>
+          <Link
+            href="/staff/guests"
+            className="staff-desk__metric staff-desk__metric-link"
+          >
             <p className="staff-kicker">In the house</p>
             <p className="staff-desk__metric-value">{occupied}</p>
-            <p className="type-caption">of {bedCount} beds</p>
+            <p className="type-caption">Checked-in guests</p>
+          </Link>
+          <Link
+            href="/staff/guests"
+            className={`staff-desk__metric staff-desk__metric-link${balancesDue.length > 0 ? " staff-desk__metric--attention" : ""}`}
+          >
+            <p className="staff-kicker">Balances due</p>
+            <p className="staff-desk__metric-value">{balancesDue.length}</p>
+            <p className="type-caption">
+              {balancesDue.length > 0
+                ? `€${balancesDueTotal.toFixed(0)} outstanding`
+                : "All settled"}
+            </p>
           </Link>
           {showHouseNav ? (
             <Link

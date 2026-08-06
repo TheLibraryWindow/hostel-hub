@@ -48,7 +48,7 @@ import type {
   Traveller,
 } from "@/lib/types";
 
-export const LIVE_DB_VERSION = 1 as const;
+export const LIVE_DB_VERSION = 2 as const;
 
 export interface LiveDbState {
   version: typeof LIVE_DB_VERSION;

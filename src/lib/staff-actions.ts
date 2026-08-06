@@ -36,25 +36,35 @@ import {
   checkoutStay,
   createStay,
   listLiveStaysForHostel,
+  listPastStaysForTraveller,
   resetStayToUpcoming,
   revokeStay,
+  updateStayFolio,
+  updateTravellerDeskProfile,
 } from "@/data/demo/stay-store";
 import {
   assignReservationBed,
   cancelReservation,
   checkInReservation,
   createReservation,
+  importCsvArrivals,
   importMockBookingArrivals,
   getReservation,
   markReservationCheckedInByStay,
 } from "@/data/demo/reservation-store";
+import { parseArrivalsCsv } from "@/lib/arrivals-csv";
 import {
   createEvent,
   deleteEvent,
   listEventsForHostel,
   updateEvent,
 } from "@/data/demo/event-store";
-import { beds as allBeds, rooms as allRooms, verifyStaffAccess } from "@/data/demo/seed";
+import {
+  beds as allBeds,
+  getTravellerById,
+  rooms as allRooms,
+  verifyStaffAccess,
+} from "@/data/demo/seed";
 import { guestInfoHref, STAFF_SESSION_COOKIE } from "@/lib/guest";
 import { resolveHouseOpsModules } from "@/lib/house-ops-modules";
 import {
@@ -1246,6 +1256,55 @@ export async function importStaffMockBookingArrivals(
   };
 }
 
+export async function importStaffCsvArrivals(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+
+  const file = formData.get("csvFile");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Choose a CSV file to import." };
+  }
+  if (file.size > 1_500_000) {
+    return { error: "CSV is too large (max ~1.5MB)." };
+  }
+
+  const text = await file.text();
+  const parsed = parseArrivalsCsv(text);
+  if (parsed.rows.length === 0) {
+    return {
+      error:
+        parsed.errors[0] ??
+        "No valid booking rows found. Check the header names.",
+    };
+  }
+
+  const { added, skipped } = await importCsvArrivals(
+    gate.hostelId,
+    parsed.rows,
+  );
+  revalidateGuestAndStaff();
+
+  const warn =
+    parsed.errors.length > 0
+      ? ` · ${parsed.errors.length} row warning${parsed.errors.length === 1 ? "" : "s"}`
+      : "";
+  if (added === 0) {
+    return {
+      success:
+        skipped > 0
+          ? `No new bookings — ${skipped} already on Arrivals (same booking ref).${warn}`
+          : `Nothing imported.${warn}`,
+      error: parsed.errors.slice(0, 3).join(" "),
+    };
+  }
+  return {
+    success: `Imported ${added} booking${added === 1 ? "" : "s"} from CSV${skipped > 0 ? ` · ${skipped} skipped (duplicate ref)` : ""}.${warn}`,
+  };
+}
+
 export async function createStaffReservation(
   _prev: StaffFormState,
   formData: FormData,
@@ -1425,6 +1484,99 @@ export async function checkoutStaffStay(
     success:
       "Checked out — bed is free for Arrivals. Open House if a turn was queued.",
   };
+}
+
+export async function updateStaffGuestProfile(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("roster");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const travellerId = String(formData.get("travellerId") ?? "").trim();
+  const stay = listLiveStaysForHostel(hostelId).find(
+    (s) => s.travellerId === travellerId,
+  );
+  if (!stay) return { error: "Guest not found for this hostel." };
+
+  const deskNotes = String(formData.get("deskNotes") ?? "");
+  const tagsRaw = String(formData.get("tags") ?? "");
+  const tags = tagsRaw
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const blacklisted = formData.get("blacklisted") === "on";
+  const blacklistReason = String(formData.get("blacklistReason") ?? "");
+
+  const updated = updateTravellerDeskProfile(travellerId, {
+    deskNotes,
+    tags,
+    blacklisted,
+    blacklistReason: blacklisted ? blacklistReason : "",
+  });
+  if (!updated) return { error: "Could not update guest profile." };
+
+  revalidateGuestAndStaff();
+  return { success: "Guest notes saved." };
+}
+
+export async function updateStaffStayFolio(
+  _prev: StaffFormState,
+  formData: FormData,
+): Promise<StaffFormState> {
+  const gate = await requireStaffCapability("checkIn");
+  if (denied(gate)) return gate;
+  const hostelId = gate.hostelId;
+
+  const stayId = String(formData.get("stayId") ?? "").trim();
+  const stay = listLiveStaysForHostel(hostelId).find((s) => s.id === stayId);
+  if (!stay) return { error: "Stay not found for this hostel." };
+
+  const markPaid = formData.get("markPaid") === "1";
+  const comped = formData.get("comped") === "1";
+  const totalRaw = String(formData.get("totalCharge") ?? "").trim();
+  const paidRaw = String(formData.get("paidAmount") ?? "").trim();
+  const folioNote = String(formData.get("folioNote") ?? "");
+
+  const totalCharge = totalRaw === "" ? undefined : Number(totalRaw);
+  const paidAmount = paidRaw === "" ? undefined : Number(paidRaw);
+  if (
+    (totalCharge !== undefined && !Number.isFinite(totalCharge)) ||
+    (paidAmount !== undefined && !Number.isFinite(paidAmount))
+  ) {
+    return { error: "Amounts must be numbers." };
+  }
+
+  const updated = updateStayFolio(stayId, {
+    totalCharge,
+    paidAmount,
+    folioNote,
+    markPaid,
+    paymentStatus: comped ? "comped" : undefined,
+  });
+  if (!updated) return { error: "Could not update folio." };
+
+  revalidateGuestAndStaff();
+  return {
+    success: markPaid
+      ? "Marked paid — balance cleared."
+      : comped
+        ? "Stay comped."
+        : "Folio updated.",
+  };
+}
+
+/** Used by pages that need past-stay counts without exporting the store. */
+export async function getStaffGuestHistory(
+  hostelId: string,
+  travellerId: string,
+  excludeStayId?: string,
+) {
+  const traveller = getTravellerById(travellerId);
+  if (!traveller) return null;
+  const past = listPastStaysForTraveller(hostelId, travellerId, excludeStayId);
+  return { traveller, past };
 }
 
 const EVENT_CATEGORIES: EventCategory[] = [

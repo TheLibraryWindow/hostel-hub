@@ -13,6 +13,7 @@ import {
   findReservationByTripTokenLive,
   getInventoryLive,
   getReservationLive,
+  importCsvArrivalsLive,
   importMockBookingArrivalsLive,
   listFreeBedsLive,
   listReservationsLive,
@@ -103,9 +104,72 @@ export async function createReservation(input: {
   isSimulation?: boolean;
   tripToken?: string;
   guestEmail?: string;
+  expectedBalance?: number;
+  amountPaid?: number;
 }): Promise<Reservation> {
-  if (usePgArrivals()) return createReservationPg(input);
+  if (usePgArrivals()) {
+    const notesBits = [input.notes?.trim()].filter(Boolean) as string[];
+    if (input.expectedBalance !== undefined) {
+      notesBits.push(`Balance due €${input.expectedBalance}`);
+    }
+    if (input.amountPaid !== undefined) {
+      notesBits.push(`Paid €${input.amountPaid}`);
+    }
+    return createReservationPg({
+      ...input,
+      notes: notesBits.length ? notesBits.join(" · ") : undefined,
+    });
+  }
   return createReservationLive(input);
+}
+
+export async function importCsvArrivals(
+  hostelId: string,
+  rows: {
+    guestName: string;
+    guestCount: number;
+    arrivalAt: string;
+    departureAt: string;
+    roomTypeLabel: string;
+    externalId: string | null;
+    guestEmail?: string;
+    notes?: string;
+    expectedBalance?: number;
+    amountPaid?: number;
+  }[],
+): Promise<{ added: number; skipped: number }> {
+  if (usePgArrivals()) {
+    let added = 0;
+    let skipped = 0;
+    const existing = await listReservationsPg(hostelId);
+    const ext = new Set(
+      existing.map((r) => r.externalId).filter((id): id is string => Boolean(id)),
+    );
+    for (const row of rows) {
+      if (row.externalId && ext.has(row.externalId)) {
+        skipped += 1;
+        continue;
+      }
+      await createReservation({
+        hostelId,
+        guestName: row.guestName,
+        guestCount: row.guestCount,
+        arrivalAt: row.arrivalAt,
+        departureAt: row.departureAt,
+        roomTypeLabel: row.roomTypeLabel,
+        source: "manual",
+        externalId: row.externalId,
+        guestEmail: row.guestEmail,
+        notes: row.notes,
+        expectedBalance: row.expectedBalance,
+        amountPaid: row.amountPaid,
+      });
+      if (row.externalId) ext.add(row.externalId);
+      added += 1;
+    }
+    return { added, skipped };
+  }
+  return importCsvArrivalsLive(hostelId, rows);
 }
 
 export async function findReservationByTripToken(
@@ -193,7 +257,7 @@ export function reservationSourceLabel(source: ReservationSource): string {
     case "mock_airbnb":
       return "Airbnb (simulation)";
     case "manual":
-      return "Manual";
+      return "Manual / CSV";
     case "walk_in":
       return "Walk-in";
   }

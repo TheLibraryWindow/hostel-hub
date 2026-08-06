@@ -116,7 +116,17 @@ export interface Traveller {
   avatarUrl?: string;
   bio?: string;
   interests?: string[];
+  /** Desk CRM notes — survive across stays. */
+  deskNotes?: string;
+  /** Free-form tags e.g. "early riser", "group leader". */
+  tags?: string[];
+  /** Soft block — warn reception on Arrivals when the name matches. */
+  blacklisted?: boolean;
+  blacklistReason?: string;
 }
+
+/** Stay folio — demo money on the bed, not a full PMS billing engine. */
+export type StayPaymentStatus = "unpaid" | "partial" | "paid" | "comped";
 
 /** Stay-scoped social post — never includes room or bed identifiers. */
 export type MeetPostKind = "looking-for" | "hangout" | "offer" | "tip";
@@ -143,6 +153,13 @@ export interface Stay {
   hideRoomFromGuest?: boolean;
   demoPin: string;
   accessExpiresAt: string;
+  /** Total charge for this stay in EUR (demo). */
+  totalCharge?: number;
+  /** Amount already collected in EUR (demo). */
+  paidAmount?: number;
+  paymentStatus?: StayPaymentStatus;
+  /** Short desk note on the folio (e.g. "towel rental"). */
+  folioNote?: string;
 }
 
 /** Provider-neutral booking — lands on Arrivals before a bed is assigned. */
@@ -187,6 +204,10 @@ export interface Reservation {
   tripToken?: string;
   /** Confirmation email shown in the sales pitch (not used for auth). */
   guestEmail?: string;
+  /** Balance still expected at desk (EUR) — from PMS/CSV import. */
+  expectedBalance?: number;
+  /** Already collected before arrival (EUR). */
+  amountPaid?: number;
 }
 
 export interface Announcement {

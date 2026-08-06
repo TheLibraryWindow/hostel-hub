@@ -1,0 +1,4 @@
+guest_name,arrival,departure,room_type,booking_ref,email,guests,balance_due,amount_paid,notes
+Alex Rivera,2026-08-06,2026-08-09,6-bed mixed dorm,CB-100441,alex@example.com,1,72,24,Late flight
+Sam Chen,2026-08-06,2026-08-08,4-bed mixed dorm,CB-100442,sam@example.com,1,48,48,
+Jordan Lee,2026-08-07,2026-08-10,Private twin,CB-100443,jordan@example.com,2,120,0,Anniversary — quiet room if possible

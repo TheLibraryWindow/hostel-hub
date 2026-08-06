@@ -70,6 +70,9 @@ export function HouseCheckInCard({
   receptionHours,
   emergencyContact,
   evacuationGuidance,
+  balanceDue = 0,
+  paymentStatus,
+  folioNote,
 }: {
   stayId: string;
   roomLabel: string;
@@ -89,6 +92,9 @@ export function HouseCheckInCard({
   receptionHours: string;
   emergencyContact: string;
   evacuationGuidance: string;
+  balanceDue?: number;
+  paymentStatus?: "unpaid" | "partial" | "paid" | "comped";
+  folioNote?: string;
 }) {
   void _stayId;
 
@@ -100,6 +106,15 @@ export function HouseCheckInCard({
   const hasEmergency =
     Boolean(emergencyContact?.trim()) || Boolean(evacuationGuidance?.trim());
 
+  const balanceLabel =
+    paymentStatus === "comped"
+      ? "Stay comped — nothing due"
+      : balanceDue > 0
+        ? `€${balanceDue.toFixed(2)} due at reception`
+        : paymentStatus === "paid" || paymentStatus === "partial"
+          ? "Stay balance settled"
+          : null;
+
   return (
     <section
       className="house-checkin animate-fade-rise"
@@ -110,11 +125,30 @@ export function HouseCheckInCard({
         <div className="flex flex-wrap items-center gap-2">
           <p className="type-label text-text-muted">Check-in card</p>
           <StatusChip tone="success">Active</StatusChip>
+          {balanceDue > 0 ? (
+            <StatusChip tone="warning">Balance due</StatusChip>
+          ) : null}
         </div>
         <p className="mt-2 type-body-sm text-text-secondary">
           Essentials for tonight — room, Wi‑Fi, doors, and reception.
         </p>
       </header>
+
+      {balanceLabel ? (
+        <div
+          className={`house-checkin__balance${balanceDue > 0 ? " house-checkin__balance--due" : ""}`}
+          role="status"
+        >
+          <p className="house-checkin__balance-title">{balanceLabel}</p>
+          {folioNote ? (
+            <p className="house-checkin__hint">{folioNote}</p>
+          ) : balanceDue > 0 ? (
+            <p className="house-checkin__hint">
+              Pay at reception when you can — card or cash.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="house-checkin__block">
         {roomHidden ? (

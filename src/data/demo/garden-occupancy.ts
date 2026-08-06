@@ -73,6 +73,10 @@ type GuestSeed = {
   interests: string[];
   /** Omit for no-photo demo profiles */
   avatarIndex?: number;
+  deskNotes?: string;
+  tags?: string[];
+  blacklisted?: boolean;
+  blacklistReason?: string;
 };
 
 /**
@@ -88,6 +92,8 @@ const GUEST_SEEDS: GuestSeed[] = [
     bio: "Slow mornings, loud dinners, and a soft spot for courtyard plants.",
     interests: ["food", "photography", "language exchange"],
     avatarIndex: 0,
+    deskNotes: "Returning guest — prefers lower bunk near the courtyard window.",
+    tags: ["returning", "friendly"],
   },
   {
     id: "trv_jonas",
@@ -97,6 +103,8 @@ const GUEST_SEEDS: GuestSeed[] = [
     bio: "Between jobs and cities — collecting café tips and rooftop sunsets.",
     interests: ["coffee", "nightlife", "running"],
     avatarIndex: 1,
+    deskNotes: "Paid deposit online — collect towel fee at desk.",
+    tags: ["balance-due"],
   },
   {
     id: "trv_aya",
@@ -286,6 +294,20 @@ const GUEST_SEEDS: GuestSeed[] = [
     bio: "Local tips for first-timers.",
     interests: ["food", "markets"],
     avatarIndex: 0,
+    deskNotes: "Local — knows the house. Happy to help new arrivals.",
+    tags: ["local", "returning"],
+  },
+  {
+    id: "trv_tom_block",
+    firstName: "Tom",
+    languages: ["English"],
+    homeCity: "Manchester",
+    bio: "Previous stay ended badly.",
+    interests: [],
+    deskNotes: "Do not rebook without owner approval.",
+    tags: ["watchlist"],
+    blacklisted: true,
+    blacklistReason: "Damaged lockers + aggressive to night staff (Mar 2026).",
   },
   {
     id: "trv_mark",
@@ -334,6 +356,9 @@ const GUEST_SEEDS: GuestSeed[] = [
   },
 ];
 
+/** In-house roster guests — Tom is history-only (blacklist demo). */
+const ACTIVE_GUEST_SEEDS = GUEST_SEEDS.filter((g) => g.id !== "trv_tom_block");
+
 export const gardenTravellers: Traveller[] = GUEST_SEEDS.map((g) => ({
   id: g.id,
   firstName: g.firstName,
@@ -341,19 +366,34 @@ export const gardenTravellers: Traveller[] = GUEST_SEEDS.map((g) => ({
   homeCity: g.homeCity,
   bio: g.bio,
   interests: g.interests,
+  deskNotes: g.deskNotes,
+  tags: g.tags,
+  blacklisted: g.blacklisted,
+  blacklistReason: g.blacklistReason,
   ...(g.avatarIndex !== undefined
     ? { avatarUrl: AVATARS[g.avatarIndex % AVATARS.length] }
     : {}),
 }));
 
-/** Assign each guest a unique bed across rooms; Maya keeps demo PIN; River is pending. */
-const BED_ASSIGNMENTS = gardenBeds.slice(0, GUEST_SEEDS.length);
+/** Assign each active guest a unique bed; Maya keeps demo PIN; River is pending. */
+const BED_ASSIGNMENTS = gardenBeds.slice(0, ACTIVE_GUEST_SEEDS.length);
 
-export const gardenStays: Stay[] = GUEST_SEEDS.map((g, i) => {
+export const gardenStays: Stay[] = ACTIVE_GUEST_SEEDS.map((g, i) => {
   const bed = BED_ASSIGNMENTS[i]!;
   const isPending = g.id === "trv_river";
   const checkInOffset = isPending ? 0 : -((i % 5) + 1);
   const nights = isPending ? 3 : 2 + (i % 5);
+  const totalCharge = isPending ? 72 : 48 + (i % 4) * 12;
+  const paidAmount =
+    g.id === "trv_jonas"
+      ? 24
+      : g.id === "trv_maya"
+        ? totalCharge
+        : i % 3 === 0
+          ? totalCharge
+          : 0;
+  const paymentStatus =
+    paidAmount >= totalCharge ? ("paid" as const) : paidAmount > 0 ? ("partial" as const) : ("unpaid" as const);
   return {
     id: `stay_${g.id.replace("trv_", "")}_garden`,
     hostelId: HOSTEL,
@@ -370,8 +410,66 @@ export const gardenStays: Stay[] = GUEST_SEEDS.map((g, i) => {
           ? DEMO_PENDING_PIN
           : String(100000 + i).slice(0, 6),
     accessExpiresAt: isoDaysFromNow(checkInOffset + nights + 1, 12),
+    totalCharge,
+    paidAmount,
+    paymentStatus,
+    folioNote:
+      g.id === "trv_jonas"
+        ? "Deposit paid · towel fee outstanding"
+        : undefined,
   };
 });
+
+/** Past stays — guest history for returning / blocked guests. */
+gardenStays.push(
+  {
+    id: "stay_maya_past",
+    hostelId: HOSTEL,
+    travellerId: "trv_maya",
+    roomId: "rm_garden_d4",
+    bedId: "bed_rm_garden_d4_1",
+    checkIn: isoDaysFromNow(-40, 14),
+    checkOut: isoDaysFromNow(-37, 11),
+    status: "checked-out",
+    demoPin: "000000",
+    accessExpiresAt: isoDaysFromNow(-36, 12),
+    totalCharge: 54,
+    paidAmount: 54,
+    paymentStatus: "paid",
+    folioNote: "Previous visit — paid in full",
+  },
+  {
+    id: "stay_sofia_past",
+    hostelId: HOSTEL,
+    travellerId: "trv_sofia",
+    roomId: "rm_garden_d6",
+    bedId: "bed_rm_garden_d6_1",
+    checkIn: isoDaysFromNow(-90, 15),
+    checkOut: isoDaysFromNow(-87, 11),
+    status: "checked-out",
+    demoPin: "000001",
+    accessExpiresAt: isoDaysFromNow(-86, 12),
+    totalCharge: 42,
+    paidAmount: 42,
+    paymentStatus: "paid",
+  },
+  {
+    id: "stay_tom_past",
+    hostelId: HOSTEL,
+    travellerId: "trv_tom_block",
+    roomId: "rm_garden_d4",
+    bedId: "bed_rm_garden_d4_3",
+    checkIn: isoDaysFromNow(-120, 16),
+    checkOut: isoDaysFromNow(-118, 10),
+    status: "checked-out",
+    demoPin: "000002",
+    accessExpiresAt: isoDaysFromNow(-117, 12),
+    totalCharge: 36,
+    paidAmount: 0,
+    paymentStatus: "unpaid",
+    folioNote: "Left without settling · lockers damaged",
+  },
+);
 
 /** A few departures today so desk House turn work has a live roster link. */
 for (const stay of gardenStays) {
@@ -385,6 +483,11 @@ for (const stay of gardenStays) {
   }
 }
 
-if (gardenTravellers.length !== 28) {
-  throw new Error(`Expected 28 demo guests, got ${gardenTravellers.length}`);
+if (ACTIVE_GUEST_SEEDS.length !== 28) {
+  throw new Error(
+    `Expected 28 in-house demo guests, got ${ACTIVE_GUEST_SEEDS.length}`,
+  );
+}
+if (gardenTravellers.length !== 29) {
+  throw new Error(`Expected 29 travellers (incl. Tom), got ${gardenTravellers.length}`);
 }

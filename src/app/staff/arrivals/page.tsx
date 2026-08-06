@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   StaffArrivalsBoard,
+  StaffCsvImportForm,
   StaffImportMockArrivalsButton,
   StaffManualReservationForm,
   type ArrivalsNeedsBedRow,
@@ -19,6 +20,8 @@ import { getStaffHostel } from "@/data/demo/staff-store";
 import {
   getLiveStay,
   getPendingStaysLive,
+  findTravellersByName,
+  listPastStaysForTraveller,
 } from "@/data/demo/stay-store";
 import { formatStayDate, isSameLocalDay } from "@/lib/guest";
 import { hasHouseFloorModules, resolveHouseOpsModules } from "@/lib/house-ops-modules";
@@ -52,18 +55,31 @@ export default async function StaffArrivalsPage() {
   const reservations = await listReservationsForHostel(hostel.id);
   const needsBed: ArrivalsNeedsBedRow[] = reservations
     .filter((r) => r.status === "expected")
-    .map((r) => ({
-      id: r.id,
-      guestName: r.guestName,
-      guestCount: r.guestCount,
-      roomTypeLabel: r.roomTypeLabel,
-      sourceLabel: reservationSourceLabel(r.source),
-      externalId: r.externalId,
-      arrivalLabel: formatStayDate(r.arrivalAt),
-      departureLabel: formatStayDate(r.departureAt),
-      notes: r.notes,
-      isSimulation: r.isSimulation,
-    }));
+    .map((r) => {
+      const matches = findTravellersByName(hostel.id, r.guestName);
+      const watch = matches.find((t) => t.blacklisted);
+      const known = matches[0];
+      const pastCount = known
+        ? listPastStaysForTraveller(hostel.id, known.id).length
+        : 0;
+      return {
+        id: r.id,
+        guestName: r.guestName,
+        guestCount: r.guestCount,
+        roomTypeLabel: r.roomTypeLabel,
+        sourceLabel: reservationSourceLabel(r.source),
+        externalId: r.externalId,
+        arrivalLabel: formatStayDate(r.arrivalAt),
+        departureLabel: formatStayDate(r.departureAt),
+        notes: r.notes,
+        isSimulation: r.isSimulation,
+        watchlistReason: watch?.blacklistReason ?? (watch ? "Watchlist" : undefined),
+        pastStayCount: pastCount || undefined,
+        deskNotes: known?.deskNotes,
+        expectedBalance: r.expectedBalance,
+        amountPaid: r.amountPaid,
+      };
+    });
 
   const assignedOpen = reservations.filter((r) => r.status === "assigned");
   const linkedStayIds = new Set(
@@ -140,10 +156,10 @@ export default async function StaffArrivalsPage() {
           <p className="staff-kicker">Staff desk · Arrivals</p>
           <h1 className="staff-page-title">Bookings → bed → check-in</h1>
           <p className="staff-lead">
-            OTA and phone bookings land here without a bed. Assign a bed, then
-            check them in to issue the stay PIN and unlock the guest app. Check
-            out on Guests frees the bed for the next assign. No live Booking.com
-            connection — imports are labelled Simulation.
+            Land bookings from Cloudbeds (CSV) or add them manually, assign a
+            bed, then check in to issue the stay PIN and unlock the guest app.
+            Check out on Guests frees the bed. Live OTA sync is later — CSV is
+            the bridge so Arrivals can be your desk system of record.
             {pgArrivals
               ? " Bookings and beds are stored in Postgres (Phase 1); stay PINs still use the live-db dual-run."
               : ""}
@@ -158,7 +174,11 @@ export default async function StaffArrivalsPage() {
           </nav>
         </header>
 
-        <div className="staff-arrivals__toolbar staff-panel">
+        <div className="staff-panel mt-4">
+          <StaffCsvImportForm />
+        </div>
+
+        <div className="staff-arrivals__toolbar staff-panel mt-4">
           <StaffImportMockArrivalsButton />
         </div>
 

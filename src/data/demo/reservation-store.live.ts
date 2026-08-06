@@ -36,6 +36,8 @@ export function createReservationLive(input: {
   isSimulation?: boolean;
   tripToken?: string;
   guestEmail?: string;
+  expectedBalance?: number;
+  amountPaid?: number;
 }): Reservation {
   return updateState((state) => {
     const now = new Date().toISOString();
@@ -56,6 +58,8 @@ export function createReservationLive(input: {
       isSimulation: input.isSimulation,
       tripToken: input.tripToken,
       guestEmail: input.guestEmail?.trim() || undefined,
+      expectedBalance: input.expectedBalance,
+      amountPaid: input.amountPaid,
     };
     state.reservations = [reservation, ...state.reservations];
     return reservation;
@@ -92,6 +96,68 @@ export function importMockBookingArrivalsLive(hostelId: string): {
       state.reservations = [fixture, ...state.reservations];
       if (fixture.externalId) existingExt.add(fixture.externalId);
       added += 1;
+    }
+    return { added, skipped };
+  });
+}
+
+export function importCsvArrivalsLive(
+  hostelId: string,
+  rows: {
+    guestName: string;
+    guestCount: number;
+    arrivalAt: string;
+    departureAt: string;
+    roomTypeLabel: string;
+    externalId: string | null;
+    guestEmail?: string;
+    notes?: string;
+    expectedBalance?: number;
+    amountPaid?: number;
+  }[],
+): { added: number; skipped: number } {
+  return updateState((state) => {
+    const existingExt = new Set(
+      state.reservations
+        .filter((r) => r.hostelId === hostelId && r.externalId)
+        .map((r) => r.externalId as string),
+    );
+    let added = 0;
+    let skipped = 0;
+    const now = new Date().toISOString();
+    const batch: Reservation[] = [];
+
+    for (const row of rows) {
+      if (row.externalId && existingExt.has(row.externalId)) {
+        skipped += 1;
+        continue;
+      }
+      const reservation: Reservation = {
+        id: `res_csv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}_${added}`,
+        hostelId,
+        guestName: row.guestName.trim(),
+        guestCount: row.guestCount,
+        arrivalAt: row.arrivalAt,
+        departureAt: row.departureAt,
+        roomTypeLabel: row.roomTypeLabel.trim() || "Any bed",
+        source: "manual",
+        externalId: row.externalId,
+        status: "expected",
+        notes: row.notes?.trim() || undefined,
+        createdAt: now,
+        updatedAt: now,
+        guestEmail: row.guestEmail?.trim() || undefined,
+        expectedBalance: row.expectedBalance,
+        amountPaid: row.amountPaid,
+        isSimulation: false,
+      };
+      batch.push(reservation);
+      if (row.externalId) existingExt.add(row.externalId);
+      added += 1;
+    }
+
+    if (batch.length > 0) {
+      state.reservations = [...batch, ...state.reservations];
     }
     return { added, skipped };
   });
@@ -152,6 +218,12 @@ export function assignReservationBedLive(
     checkOut: reservation.departureAt,
     status: "upcoming",
     deferPin: true,
+    totalCharge:
+      reservation.expectedBalance !== undefined ||
+      reservation.amountPaid !== undefined
+        ? (reservation.amountPaid ?? 0) + (reservation.expectedBalance ?? 0)
+        : undefined,
+    paidAmount: reservation.amountPaid,
   });
 
   const updated = updateState((state) => {

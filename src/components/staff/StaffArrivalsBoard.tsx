@@ -8,11 +8,12 @@ import {
   type FreeBedOption,
 } from "@/lib/arrivals-beds";
 import {
+  importStaffCsvArrivals,
+  importStaffMockBookingArrivals,
   assignStaffReservationBed,
   cancelStaffReservation,
   checkInStaffReservation,
   createStaffReservation,
-  importStaffMockBookingArrivals,
   type StaffFormState,
 } from "@/lib/staff-actions";
 
@@ -31,6 +32,12 @@ export type ArrivalsNeedsBedRow = {
   departureLabel: string;
   notes?: string;
   isSimulation?: boolean;
+  /** Soft match against desk CRM — watchlist / returning guest. */
+  watchlistReason?: string;
+  pastStayCount?: number;
+  deskNotes?: string;
+  expectedBalance?: number;
+  amountPaid?: number;
 };
 
 export type ArrivalsReadyRow = {
@@ -173,6 +180,50 @@ export function StaffImportMockArrivalsButton() {
   );
 }
 
+export function StaffCsvImportForm() {
+  const [state, action, pending] = useActionState(
+    importStaffCsvArrivals,
+    initial,
+  );
+  return (
+    <form action={action} className="staff-arrivals__csv" encType="multipart/form-data">
+      <div className="staff-arrivals__csv-copy">
+        <h2 className="staff-title">Import from Cloudbeds / CSV</h2>
+        <p className="staff-lead">
+          Export bookings from Cloudbeds (or any PMS) as CSV, then drop them
+          here. Matching booking refs are skipped so you can re-import safely.
+          Balance due becomes the stay folio when you assign a bed.
+        </p>
+        <p className="type-caption">
+          Required columns: guest name, arrival, departure. Optional: room
+          type, booking ref, email, guests, balance due, amount paid, notes.{" "}
+          <a
+            href="/samples/cloudbeds-arrivals-sample.csv"
+            className="underline"
+            download
+          >
+            Download sample CSV
+          </a>
+        </p>
+      </div>
+      <div className="staff-arrivals__csv-actions">
+        <input
+          type="file"
+          name="csvFile"
+          accept=".csv,text/csv"
+          required
+          className="staff-input"
+          aria-label="CSV file"
+        />
+        <button type="submit" disabled={pending} className="staff-ops__primary">
+          {pending ? "Importing…" : "Import bookings"}
+        </button>
+      </div>
+      <FormFlash state={state} />
+    </form>
+  );
+}
+
 export function StaffManualReservationForm() {
   const [state, action, pending] = useActionState(
     createStaffReservation,
@@ -308,6 +359,29 @@ export function StaffArrivalsBoard({
                   {row.notes ? (
                     <p className="mt-1 type-caption text-text-secondary">
                       {row.notes}
+                    </p>
+                  ) : null}
+                  {row.watchlistReason ? (
+                    <p className="staff-arrivals__watch" role="alert">
+                      Watchlist — {row.watchlistReason}
+                    </p>
+                  ) : null}
+                  {row.pastStayCount && row.pastStayCount > 0 ? (
+                    <p className="type-caption mt-1">
+                      Returning · {row.pastStayCount} past stay
+                      {row.pastStayCount === 1 ? "" : "s"}
+                      {row.deskNotes ? ` · ${row.deskNotes}` : ""}
+                    </p>
+                  ) : row.deskNotes ? (
+                    <p className="type-caption mt-1">{row.deskNotes}</p>
+                  ) : null}
+                  {row.expectedBalance !== undefined &&
+                  row.expectedBalance > 0 ? (
+                    <p className="staff-arrivals__balance">
+                      Balance due €{row.expectedBalance.toFixed(2)}
+                      {row.amountPaid
+                        ? ` · €${row.amountPaid.toFixed(2)} already paid`
+                        : ""}
                     </p>
                   ) : null}
                 </div>
