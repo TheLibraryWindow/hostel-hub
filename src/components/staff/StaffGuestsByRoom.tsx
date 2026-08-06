@@ -185,7 +185,11 @@ function GuestDetailPanel({
   );
 
   return (
-    <aside className="staff-guest-detail" aria-label={`Guest ${guest.firstName}`}>
+    <aside
+      className="staff-guest-detail"
+      aria-label={`Guest ${guest.firstName}`}
+      data-tour="staff-guest-detail"
+    >
       <div className="staff-guest-detail__head">
         <div>
           <p className="staff-kicker">Guest file</p>
@@ -438,7 +442,7 @@ export function StaffGuestsByRoom({
   const selected = guests.find((g) => g.stayId === selectedId) ?? null;
 
   return (
-    <div className="staff-guests-layout">
+    <div className="staff-guests-layout" data-tour="staff-guests-roster">
       <div className="staff-room-list">
         {pending.length > 0 ? (
           <section className="staff-pending mb-6">

@@ -183,6 +183,44 @@ export function cancelReservationLive(
   });
 }
 
+/**
+ * Cancel every open sales-demo booking in one write — avoids N disk commits
+ * when restarting the walkthrough.
+ */
+export function cancelSalesDemoReservationsLive(
+  hostelId: string,
+  externalPrefix: string,
+): { cleared: number; stayIds: string[] } {
+  return updateState((state) => {
+    const now = new Date().toISOString();
+    const stayIds: string[] = [];
+    let cleared = 0;
+    state.reservations = state.reservations.map((r) => {
+      if (
+        r.hostelId !== hostelId ||
+        r.status === "cancelled" ||
+        !r.externalId?.startsWith(externalPrefix)
+      ) {
+        return r;
+      }
+      cleared += 1;
+      if (r.stayId) stayIds.push(r.stayId);
+      return { ...r, status: "cancelled" as const, updatedAt: now };
+    });
+    for (const stayId of stayIds) {
+      const stay = state.stays[stayId];
+      if (stay && stay.status !== "checked-out") {
+        state.stays[stayId] = {
+          ...stay,
+          status: "checked-out",
+          accessExpiresAt: now,
+        };
+      }
+    }
+    return { cleared, stayIds };
+  });
+}
+
 export function assignReservationBedLive(
   reservationId: string,
   bedId: string,

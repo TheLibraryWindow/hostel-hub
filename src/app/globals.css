@@ -5715,14 +5715,15 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
 }
 
 /*
-  Portaled to body — above page chrome, below docks (72) / fade (75) / coach (80).
-  Ring only, no dim. JS also clip-paths the dock band so glow cannot cover icons
-  when the phone shell traps fixed nav in a lower stacking context.
+  Portaled to body.
+  Stacking (low → high): page content → spotlight ring → sticky headers /
+  banners chrome → docks → step fade → coach (demo card).
+  Ring must NOT sit above sticky top bars or dock icons.
 */
 .walkthrough-spotlight {
   position: fixed;
   inset: 0;
-  z-index: 35;
+  z-index: 20;
   pointer-events: none;
 }
 
@@ -5741,9 +5742,15 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
   opacity: 1;
 }
 
+/* Sticky staff/guest chrome above the ring, still under docks + coach. */
+html.walkthrough-active .staff-ops__top,
+html.walkthrough-active .demo-toolbar {
+  z-index: 40;
+}
+
 /*
   Bottom tab icons must sit above the teal/blue spotlight ring.
-  Raise docks above the ring (35) and keep them below step-fade / coach.
+  Raise docks above the ring and keep them below step-fade / coach.
 */
 html.walkthrough-active .guest-nav--dock,
 html.walkthrough-active .staff-nav--dock {

@@ -40,10 +40,10 @@ export function AppWalkthrough() {
     <div className="walkthrough-boot min-h-[100dvh]">
       <div className="walkthrough-boot__card">
         <p className="walkthrough-boot__eyebrow">HostelHub</p>
-        <h1 className="walkthrough-boot__title">Guest journey walkthrough</h1>
+        <h1 className="walkthrough-boot__title">See a full guest stay</h1>
         <p className="walkthrough-boot__body">
           {pending || !error
-            ? "Opening the live app from booking confirmation…"
+            ? "Starting from an online booking, through reception, onto their phone…"
             : error}
         </p>
         {error ? (

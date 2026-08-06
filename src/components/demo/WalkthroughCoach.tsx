@@ -196,8 +196,8 @@ export function WalkthroughCoach({
           <h2 className="walkthrough-coach__title">{title}</h2>
           <p className="walkthrough-coach__body">{body}</p>
           {pin ? (
-            <p className="walkthrough-coach__pin" aria-label="Stay PIN">
-              PIN <code>{pin}</code>
+            <p className="walkthrough-coach__pin" aria-label="Phone unlock code">
+              Code <code>{pin}</code>
             </p>
           ) : null}
         </div>

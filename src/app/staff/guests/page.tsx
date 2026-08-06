@@ -113,14 +113,14 @@ export default async function StaffGuestsPage() {
       <main className="staff-ops__main">
         <header className="staff-ops__page-head">
           <p className="staff-kicker">Staff desk · Guests</p>
-          <h1 className="staff-page-title">In-house roster</h1>
+          <h1 className="staff-page-title">Who’s in the house</h1>
           <p className="staff-lead">
-            People already checked in, by room — with folio balance and guest
-            history. Check out frees the bed for the next booking on{" "}
+            Guests already checked in, by room — with money owed and their guest
+            file. Check out frees the bed for the next person on{" "}
             <Link href="/staff/arrivals" className="underline">
               Arrivals
             </Link>
-            . Tap a guest to open their file.
+            . Tap a guest to open notes, past visits, and payment.
           </p>
         </header>
         <div className="staff-panel">

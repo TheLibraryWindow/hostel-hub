@@ -167,7 +167,7 @@ export default async function StaffOverviewPage() {
           </nav>
         </header>
 
-        <section className="staff-desk__metrics" aria-label="Today at a glance">
+        <section className="staff-desk__metrics" aria-label="Today at a glance" data-tour="desk-metrics">
           <Link
             href="/staff/arrivals"
             className="staff-desk__metric staff-desk__metric--attention staff-desk__metric-link"

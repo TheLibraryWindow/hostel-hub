@@ -31,13 +31,37 @@ function visibleDockTop(): number | null {
   return top;
 }
 
-/** Clip the portaled overlay so its glow cannot cover the bottom dock. */
-function dockClipPath(): string | undefined {
+/** Bottom edge of sticky top chrome (staff header / toolbar), or 0. */
+function visibleChromeBottom(): number {
+  const headers = document.querySelectorAll<HTMLElement>(
+    ".staff-ops__top, .demo-toolbar",
+  );
+  let bottom = 0;
+  for (const header of headers) {
+    const style = window.getComputedStyle(header);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    const r = header.getBoundingClientRect();
+    if (r.height < 8 || r.width < 8) continue;
+    // Only treat as chrome when stuck near the top of the viewport.
+    if (r.top > 8) continue;
+    bottom = Math.max(bottom, r.bottom);
+  }
+  return bottom;
+}
+
+/**
+ * Clip the portaled overlay so its glow cannot cover the bottom dock
+ * or sticky top header chrome.
+ */
+function chromeClipPath(): string | undefined {
+  const topInset = Math.max(0, visibleChromeBottom());
   const dockTop = visibleDockTop();
-  if (dockTop === null) return undefined;
-  const bottom = Math.max(0, window.innerHeight - dockTop + DOCK_CLIP_PAD);
-  if (bottom < 1) return undefined;
-  return `inset(0px 0px ${bottom}px 0px)`;
+  const bottomInset =
+    dockTop === null
+      ? 0
+      : Math.max(0, window.innerHeight - dockTop + DOCK_CLIP_PAD);
+  if (topInset < 1 && bottomInset < 1) return undefined;
+  return `inset(${topInset}px 0px ${bottomInset}px 0px)`;
 }
 
 /**
@@ -66,7 +90,7 @@ export function WalkthroughSpotlight({
   }, []);
 
   const syncDockClip = () => {
-    const next = dockClipPath() ?? "";
+    const next = chromeClipPath() ?? "";
     if (rootRef.current) {
       rootRef.current.style.clipPath = next;
     }
@@ -145,12 +169,13 @@ export function WalkthroughSpotlight({
       if (r.width < MIN_WIDTH || r.height < MIN_HEIGHT) return null;
 
       const dockTop = visibleDockTop();
+      const chromeBottom = visibleChromeBottom();
       const maxBottom =
         dockTop !== null
           ? Math.max(0, dockTop - DOCK_GAP)
           : window.innerHeight;
 
-      const top = Math.max(0, r.top - PAD);
+      const top = Math.max(chromeBottom, r.top - PAD);
       const left = Math.max(0, r.left - PAD);
       const right = Math.min(window.innerWidth, r.right + PAD);
       const bottom = Math.min(maxBottom, r.bottom + PAD);

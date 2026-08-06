@@ -30,12 +30,12 @@ export function StageHostelEmail() {
           {guest}, your trip page is ready
         </h1>
         <p className="demo-stage-mail__body">
-          Thanks for booking The Garden Hostel Madrid. Open your guest app for
-          address, dates, and what happens at check-in.
+          Thanks for booking The Garden Hostel Madrid. Open your guest page for
+          the address, dates, and what happens when you arrive.
         </p>
         <p className="demo-stage-mail__body">
-          We&apos;ll give you a stay PIN at reception — it&apos;s not in this
-          email on purpose.
+          We&apos;ll give you a 6-digit unlock code at reception — it&apos;s not
+          in this email on purpose.
         </p>
         <div data-tour="stage-email-cta" className="demo-stage-mail__cta-wrap">
           <button

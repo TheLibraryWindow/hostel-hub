@@ -11,7 +11,11 @@ import {
   listReservationsForHostel,
 } from "@/data/demo/reservation-store";
 import { findStayByAccess } from "@/data/demo/seed";
-import { getLiveStay } from "@/data/demo/stay-store";
+import {
+  getLiveStay,
+  updateStayFolio,
+  updateTravellerDeskProfile,
+} from "@/data/demo/stay-store";
 import {
   bookSalesDemoStay,
   resetSalesDemoBookings,
@@ -103,15 +107,27 @@ function reservationResultFields(
 }
 
 function revalidateWalkthroughPaths() {
-  revalidatePath("/demo");
+  // Keep this lean — revalidatePath storms were adding seconds in walkthrough steps.
   revalidatePath("/staff/arrivals");
+  revalidatePath("/staff/guests");
   revalidatePath("/guest");
   revalidatePath("/guest/access");
-  revalidatePath("/guest/info");
-  revalidatePath("/guest/out");
-  revalidatePath("/guest/events");
-  revalidatePath("/guest/meet");
-  revalidatePath("/guest/you");
+}
+
+/** Demo money + notes so House and Guests show a real guest file. */
+function enrichWalkthroughStay(stayId: string | undefined) {
+  if (!stayId) return;
+  const stay = getLiveStay(stayId);
+  if (!stay) return;
+  updateStayFolio(stayId, {
+    totalCharge: 48,
+    paidAmount: 24,
+    folioNote: "Deposit paid online · €24 left at reception",
+  });
+  updateTravellerDeskProfile(stay.travellerId, {
+    deskNotes: "Demo guest — friendly, first time in Madrid.",
+    tags: ["demo", "returning-friendly"],
+  });
 }
 
 async function setStaffOwnerSession() {
@@ -234,11 +250,13 @@ export async function walkthroughAssignBed(
         again.status === "checked_in" ||
         Boolean(again.bedId))
     ) {
+      enrichWalkthroughStay(again.stayId);
       return reservationResultFields(again);
     }
     return { error: "Couldn’t assign a bed for the walkthrough." };
   }
 
+  enrichWalkthroughStay(result.reservation.stayId);
   revalidateWalkthroughPaths();
   return reservationResultFields(result.reservation);
 }
@@ -257,6 +275,7 @@ export async function walkthroughCheckIn(
   }
 
   if (reservation.status === "checked_in") {
+    enrichWalkthroughStay(reservation.stayId);
     return {
       ...reservationResultFields(reservation),
       pin: pinFromStay(reservation.stayId),
@@ -274,6 +293,7 @@ export async function walkthroughCheckIn(
   }
 
   if (reservation.status === "checked_in") {
+    enrichWalkthroughStay(reservation.stayId);
     return {
       ...reservationResultFields(reservation),
       pin: pinFromStay(reservation.stayId),
@@ -285,6 +305,7 @@ export async function walkthroughCheckIn(
     // Already checked in via desk UI, or stay already active.
     const again = await getReservation(reservation.id);
     if (again?.status === "checked_in") {
+      enrichWalkthroughStay(again.stayId);
       return {
         ...reservationResultFields(again),
         pin: pinFromStay(again.stayId),
@@ -293,6 +314,7 @@ export async function walkthroughCheckIn(
     return { error: "Assign a bed first, then check them in." };
   }
 
+  enrichWalkthroughStay(updated.reservation.stayId);
   revalidateWalkthroughPaths();
   return {
     ...reservationResultFields(updated.reservation),

@@ -186,23 +186,30 @@ export function StaffCsvImportForm() {
     initial,
   );
   return (
-    <form action={action} className="staff-arrivals__csv" encType="multipart/form-data">
+    <form
+      action={action}
+      className="staff-arrivals__csv"
+      encType="multipart/form-data"
+      data-tour="arrivals-csv-import"
+    >
       <div className="staff-arrivals__csv-copy">
-        <h2 className="staff-title">Import from Cloudbeds / CSV</h2>
+        <h2 className="staff-title">Bring bookings in from a spreadsheet</h2>
         <p className="staff-lead">
-          Export bookings from Cloudbeds (or any PMS) as CSV, then drop them
-          here. Matching booking refs are skipped so you can re-import safely.
-          Balance due becomes the stay folio when you assign a bed.
+          Export today’s arrivals from Cloudbeds (or another booking system) as
+          a CSV file, then upload it here. Matching booking numbers are skipped
+          so you can import again safely. Money still owed shows up when you
+          give them a bed.
         </p>
         <p className="type-caption">
-          Required columns: guest name, arrival, departure. Optional: room
-          type, booking ref, email, guests, balance due, amount paid, notes.{" "}
+          Need at least: guest name, arrival date, departure date. Optional:
+          room type, booking number, email, number of guests, balance due,
+          already paid, notes.{" "}
           <a
             href="/samples/cloudbeds-arrivals-sample.csv"
             className="underline"
             download
           >
-            Download sample CSV
+            Download a sample file
           </a>
         </p>
       </div>

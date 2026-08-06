@@ -45,8 +45,9 @@ export function StageBookingCom() {
           </div>
         </dl>
         <p className="demo-stage-booking__note">
-          The hostel will email you separately with their guest app link. Your
-          stay PIN is issued at reception — not in this OTA message.
+          The hostel will email you separately with their guest phone page.
+          Your unlock code is only given at reception — not in this Booking.com
+          message.
         </p>
       </div>
       <WalkthroughHost />

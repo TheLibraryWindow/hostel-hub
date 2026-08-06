@@ -142,6 +142,32 @@ export async function cancelReservationPg(
   return toDomain(row);
 }
 
+/** One round-trip cancel for sales walkthrough resets (avoids N× Neon latency). */
+export async function cancelSalesDemoReservationsPg(
+  hostelId: string,
+  externalPrefix: string,
+): Promise<{ cleared: number; stayIds: string[] }> {
+  const open = await prisma.reservation.findMany({
+    where: {
+      hostelId,
+      status: { not: PgStatus.cancelled },
+      externalId: { startsWith: externalPrefix },
+    },
+    select: { id: true, stayId: true },
+  });
+  if (open.length === 0) return { cleared: 0, stayIds: [] };
+  await prisma.reservation.updateMany({
+    where: { id: { in: open.map((r) => r.id) } },
+    data: { status: PgStatus.cancelled },
+  });
+  return {
+    cleared: open.length,
+    stayIds: open
+      .map((r) => r.stayId)
+      .filter((id): id is string => Boolean(id)),
+  };
+}
+
 export async function assignReservationBedPg(
   reservationId: string,
   bedId: string,

@@ -71,7 +71,7 @@ export interface LiveDbState {
 
 const DB_PATH = path.join(process.cwd(), ".data", "hostel-hub.json");
 const DB_DIR = path.dirname(DB_PATH);
-const COMMIT_DEBOUNCE_MS = 40;
+const COMMIT_DEBOUNCE_MS = 120;
 
 /** Fresh state built from the demo seed data — used on first run only. */
 function buildSeedState(): LiveDbState {
@@ -271,7 +271,7 @@ export function getLiveDb(): LiveDbState {
   return globalRef.__hostelHubLiveDb;
 }
 
-/** Debounced (~40ms) sync write of the current in-memory state to disk. */
+/** Debounced sync write of the current in-memory state to disk. */
 export function commitLiveDb(): void {
   const state = getLiveDb();
   if (globalRef.__hostelHubLiveDbCommitTimer) {
@@ -281,6 +281,15 @@ export function commitLiveDb(): void {
     writeStateToDisk(state);
     globalRef.__hostelHubLiveDbCommitTimer = undefined;
   }, COMMIT_DEBOUNCE_MS);
+}
+
+/** Flush any pending debounced write immediately (batch mutations). */
+export function flushLiveDb(): void {
+  if (globalRef.__hostelHubLiveDbCommitTimer) {
+    clearTimeout(globalRef.__hostelHubLiveDbCommitTimer);
+    globalRef.__hostelHubLiveDbCommitTimer = undefined;
+  }
+  writeStateToDisk(getLiveDb());
 }
 
 /** Read-only-by-convention access to the live singleton. */

@@ -25,7 +25,7 @@ import {
 } from "@/data/demo/stay-store";
 import { formatStayDate, isSameLocalDay } from "@/lib/guest";
 import { hasHouseFloorModules, resolveHouseOpsModules } from "@/lib/house-ops-modules";
-import { isPostgresTenancyEnabled } from "@/lib/flags";
+import { usePostgresArrivals } from "@/lib/flags";
 import { getStaffSession } from "@/lib/staff-actions";
 import { hasStaffCapability, staffHomePath } from "@/lib/staff-roles";
 import { redirect } from "next/navigation";
@@ -45,7 +45,7 @@ export default async function StaffArrivalsPage() {
 
   const showHouseNav = hasHouseFloorModules(resolveHouseOpsModules(hostel));
   const now = new Date();
-  const pgArrivals = isPostgresTenancyEnabled();
+  const pgArrivals = usePostgresArrivals();
 
   const inventory = await getHostelInventory(hostel.id);
   const roomById = new Map(inventory.rooms.map((r) => [r.id, r]));
@@ -154,14 +154,13 @@ export default async function StaffArrivalsPage() {
       <main className="staff-ops__main">
         <header className="staff-ops__page-head">
           <p className="staff-kicker">Staff desk · Arrivals</p>
-          <h1 className="staff-page-title">Bookings → bed → check-in</h1>
+          <h1 className="staff-page-title">Today’s arrivals</h1>
           <p className="staff-lead">
-            Land bookings from Cloudbeds (CSV) or add them manually, assign a
-            bed, then check in to issue the stay PIN and unlock the guest app.
-            Check out on Guests frees the bed. Live OTA sync is later — CSV is
-            the bridge so Arrivals can be your desk system of record.
+            Bring tonight’s list in from Cloudbeds as a spreadsheet, or add a
+            booking by hand. Give them a bed, check them in, hand over the phone
+            code. When they leave, check out on Guests so the bed is free again.
             {pgArrivals
-              ? " Bookings and beds are stored in Postgres (Phase 1); stay PINs still use the live-db dual-run."
+              ? " Bookings and beds can live in Postgres; phone unlock codes still use the demo database for now."
               : ""}
           </p>
           <nav className="staff-ops__btn-row mt-4" aria-label="Arrivals shortcuts">

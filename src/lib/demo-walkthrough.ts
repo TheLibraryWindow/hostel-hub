@@ -1,7 +1,8 @@
 /** Client + shared types for the real-app sales walkthrough. */
 
 export const WALKTHROUGH_COOKIE = "hh_walkthrough";
-export const WALKTHROUGH_STORAGE_KEY = "hh_walkthrough_state_v2";
+/** Bumped when step list changes so old mid-demo sessions don’t land on the wrong beat. */
+export const WALKTHROUGH_STORAGE_KEY = "hh_walkthrough_state_v3";
 /** Stage CTAs (e.g. “Open our guest app”) dispatch this to advance like Next. */
 export const WALKTHROUGH_ADVANCE_EVENT = "hh-walkthrough-advance";
 /** Session-persisted coach drag offset `{ x, y }` in CSS pixels. */
@@ -22,8 +23,11 @@ export type WalkthroughStepId =
   | "hostel-email"
   | "trip-welcome"
   | "trip-locked"
+  | "desk-overview"
+  | "desk-csv"
   | "desk-assign"
   | "desk-checkin"
+  | "desk-guest-file"
   | "guest-access"
   | "guest-house"
   | "guest-info"
@@ -52,55 +56,83 @@ export type WalkthroughStep = {
   ensure?: WalkthroughEnsure[];
 };
 
+/**
+ * Sales walkthrough — plain language for hostel owners (not tech jargon).
+ * Story: online booking → email → peek at app → desk work → PIN → phone stay.
+ */
 export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "booking-com",
-    title: "They book on Booking.com",
-    body: "OTA confirmation — not HostelHub. The stay exists before they open your app.",
+    title: "They book a bed online",
+    body: "Usually on Booking.com or Hostelworld — not in HostelHub. The booking already exists before they open your app.",
     spotlight: "stage-booking",
     path: () => "/demo/stage/booking",
   },
   {
     id: "hostel-email",
-    title: "Your hostel emails them",
-    body: "From Garden Hostel — a link to your guest app. No PIN in the email.",
+    title: "You email them a welcome link",
+    body: "Your hostel sends a simple confirmation with a link to your guest phone page. No secret door code in the email yet.",
     spotlight: "stage-email-cta",
     path: () => "/demo/stage/email",
   },
   {
     id: "trip-welcome",
-    title: "They open your app",
-    body: "Your colours, your name, trip essentials — still no PIN until check-in.",
+    title: "They open the link before they arrive",
+    body: "They see your hostel name and colours, and a light preview of the trip. Still locked until reception checks them in.",
     spotlight: "trip-hero",
     path: (s) => s.tripPath,
   },
   {
     id: "trip-locked",
-    title: "Chapters stay locked",
-    body: "Wi‑Fi, Out, and People wait until reception checks them in.",
+    title: "Most of the app stays locked",
+    body: "Wi‑Fi, city tips, and meeting other guests wait until someone at the desk says they’re here.",
     spotlight: "trip-locked",
     path: (s) => s.tripPath,
   },
   {
-    id: "desk-assign",
-    title: "Assign a bed",
-    body: "The booking lands on Arrivals. Reception picks a bed — still no PIN.",
-    spotlight: "arrivals-needs-bed",
-    path: () => "/staff/arrivals",
+    id: "desk-overview",
+    title: "Your reception desk at a glance",
+    body: "How full is the hostel tonight? Who still owes money? Who needs a bed? One calm screen for the shift.",
+    spotlight: "desk-metrics",
+    path: () => "/staff",
     ensure: ["clear-guest", "staff-session"],
   },
   {
+    id: "desk-csv",
+    title: "Bring today’s bookings in from Cloudbeds",
+    body: "Export a spreadsheet from Cloudbeds (or any booking system) and upload it here. No retyping names. Duplicate booking numbers are skipped.",
+    spotlight: "arrivals-csv-import",
+    path: () => "/staff/arrivals",
+    ensure: ["staff-session"],
+  },
+  {
+    id: "desk-assign",
+    title: "Give them a bed",
+    body: "New bookings sit in “Needs bed”. Reception picks an empty bunk. Still no phone unlock code yet.",
+    spotlight: "arrivals-needs-bed",
+    path: () => "/staff/arrivals",
+    ensure: ["staff-session"],
+  },
+  {
     id: "desk-checkin",
-    title: "Check-in grants the PIN",
-    body: "Reception taps Check in — only then does HostelHub mint the stay PIN.",
+    title: "Check them in → get the PIN",
+    body: "When they arrive, tap Check in. HostelHub creates a 6-digit code for their phone. Hand that code to the guest.",
     spotlight: "arrivals-checkin",
     path: () => "/staff/arrivals",
     ensure: ["staff-session", "assign-bed"],
   },
   {
+    id: "desk-guest-file",
+    title: "Open their guest file",
+    body: "Tap a guest to see money owed, desk notes, past visits, and a watchlist warning if they’ve caused trouble before. This is your mini guest history.",
+    spotlight: "staff-guests-roster",
+    path: () => "/staff/guests",
+    ensure: ["staff-session", "check-in"],
+  },
+  {
     id: "guest-access",
-    title: "Unlock the stay",
-    body: "They enter the hostel code and the PIN from reception.",
+    title: "They unlock with the PIN",
+    body: "Guest types your hostel code plus the 6-digit PIN from reception. That’s their key for this stay only.",
     spotlight: "guest-access-form",
     path: (s) =>
       `/guest/access?code=${encodeURIComponent(s.hostelCode)}${
@@ -110,8 +142,8 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   },
   {
     id: "guest-house",
-    title: "House unlocks",
-    body: "Wi‑Fi, doors, checkout time — the stay essentials on their phone.",
+    title: "House opens on their phone",
+    body: "Wi‑Fi, door info, checkout time — and if they still owe money, it shows clearly so they know to pay at reception.",
     spotlight: "house-checkin",
     path: () => "/guest",
     ensure: ["guest-session"],
@@ -119,7 +151,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "guest-info",
     title: "House guide",
-    body: "Your house rules and how-it-works cards — written once, always on hand.",
+    body: "Rules and “how this hostel works” cards you write once — so staff stop repeating the same answers.",
     spotlight: "guest-info",
     path: () => "/guest/info",
     ensure: ["guest-session"],
@@ -127,7 +159,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "guest-out",
     title: "Out in the city",
-    body: "Map, places, and deals you publish — in your hostel’s look.",
+    body: "Your recommended places and deals on a map — in your hostel’s look, not a generic city guide.",
     spotlight: "guest-out",
     path: () => "/guest/out",
     ensure: ["guest-session"],
@@ -135,7 +167,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "guest-events",
     title: "What’s on",
-    body: "Happenings and calendar — the same events you manage at the desk.",
+    body: "Pub crawls, walking tours, kitchen nights — the same events you add at the desk.",
     spotlight: "guest-events",
     path: () => "/guest/events",
     ensure: ["guest-session"],
@@ -143,7 +175,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "guest-meet",
     title: "People",
-    body: "Optional social layer for guests who want to meet others in the house.",
+    body: "Optional board so guests can find hangouts — without showing which room or bed they’re in.",
     spotlight: "guest-meet",
     path: () => "/guest/meet",
     ensure: ["guest-session"],
@@ -151,15 +183,15 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "guest-you",
     title: "You",
-    body: "Traveller profile and rewards for this stay.",
+    body: "Their traveller profile and little rewards for exploring the app during the stay.",
     spotlight: "guest-you",
     path: () => "/guest/you",
     ensure: ["guest-session"],
   },
   {
     id: "guest-end",
-    title: "Any questions?",
-    body: "That’s the stay — clear the device when they leave. Chat with the hostel face if anything’s unclear.",
+    title: "That’s the full stay",
+    body: "When they leave, clear the stay on this device. Questions? Use the hostel face chat — or ask reception.",
     spotlight: "guest-clear-stay",
     path: () => "/guest/you",
     ensure: ["guest-session"],

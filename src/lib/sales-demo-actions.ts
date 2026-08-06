@@ -2,17 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  cancelReservation,
+  cancelSalesDemoReservations,
   createReservation,
   findReservationByTripToken,
-  listReservationsForHostel,
 } from "@/data/demo/reservation-store";
 import { getLiveHostel } from "@/data/demo/staff-store";
 import { getLiveStay, revokeStay } from "@/data/demo/stay-store";
 import { formatStayDate } from "@/lib/guest";
 import {
   guestTripPath,
-  isSalesDemoExternalId,
   makeSalesDemoExternalId,
   makeSalesDemoTripToken,
   SALES_DEMO_HOSTEL_CODE,
@@ -84,15 +82,16 @@ export async function bookSalesDemoStay(
     roomTypeLabel: "6-bed mixed dorm",
     source: "mock_booking",
     externalId: makeSalesDemoExternalId(),
-    notes: "Sales pitch booking — PIN only at desk check-in.",
+    notes: "Demo booking — unlock code only after desk check-in.",
     isSimulation: true,
     tripToken,
     guestEmail,
+    expectedBalance: 24,
+    amountPaid: 24,
   });
 
   revalidatePath("/demo");
   revalidatePath("/staff/arrivals");
-  revalidatePath("/guest");
 
   return {
     success: true,
@@ -107,27 +106,21 @@ export async function bookSalesDemoStay(
   };
 }
 
-/** Clear prior pitch bookings so the owner can rehearse cold. */
+/** Clear prior pitch bookings so the owner can rehearse cold — one batch op. */
 export async function resetSalesDemoBookings(): Promise<{
   cleared: number;
   error?: string;
 }> {
-  const list = await listReservationsForHostel(SALES_DEMO_HOSTEL_ID);
-  const pitch = list.filter((r) => isSalesDemoExternalId(r.externalId));
-  let cleared = 0;
-  for (const reservation of pitch) {
-    if (reservation.stayId) {
-      const stay = getLiveStay(reservation.stayId);
-      if (stay && stay.status !== "checked-out") {
-        revokeStay(reservation.stayId);
-      }
+  const { cleared, stayIds } = await cancelSalesDemoReservations(
+    SALES_DEMO_HOSTEL_ID,
+  );
+  // Live path already checked-out stays in the same write; PG still needs revoke.
+  for (const stayId of stayIds) {
+    const stay = getLiveStay(stayId);
+    if (stay && stay.status !== "checked-out") {
+      revokeStay(stayId);
     }
-    await cancelReservation(reservation.id);
-    cleared += 1;
   }
-  revalidatePath("/demo");
-  revalidatePath("/staff/arrivals");
-  revalidatePath("/guest");
   return { cleared };
 }
 

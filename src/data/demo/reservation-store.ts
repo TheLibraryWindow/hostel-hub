@@ -8,6 +8,7 @@
 import {
   assignReservationBedLive,
   cancelReservationLive,
+  cancelSalesDemoReservationsLive,
   checkInReservationLive,
   createReservationLive,
   findReservationByTripTokenLive,
@@ -22,6 +23,7 @@ import {
 import {
   assignReservationBedPg,
   cancelReservationPg,
+  cancelSalesDemoReservationsPg,
   checkInReservationPg,
   createReservationPg,
   findReservationByTripTokenPg,
@@ -34,7 +36,8 @@ import {
 import { getInventoryPg } from "@/data/pg/inventory";
 import { listLiveStaysForHostel } from "@/data/demo/stay-store";
 import { getLiveStay } from "@/data/demo/stay-store";
-import { isPostgresTenancyEnabled } from "@/lib/flags";
+import { usePostgresArrivals } from "@/lib/flags";
+import { SALES_DEMO_EXTERNAL_PREFIX } from "@/lib/sales-demo";
 import type {
   Reservation,
   ReservationSource,
@@ -44,7 +47,7 @@ import type {
 export { buildMockBookingFixtures } from "@/data/demo/reservation-fixtures";
 
 function usePgArrivals(): boolean {
-  return isPostgresTenancyEnabled();
+  return usePostgresArrivals();
 }
 
 function occupiedBedIdsForHostel(hostelId: string): Set<string> {
@@ -192,6 +195,16 @@ export async function cancelReservation(
 ): Promise<Reservation | null> {
   if (usePgArrivals()) return cancelReservationPg(reservationId);
   return cancelReservationLive(reservationId);
+}
+
+/** Batch-cancel sales walkthrough bookings (one DB round-trip). */
+export async function cancelSalesDemoReservations(
+  hostelId: string,
+): Promise<{ cleared: number; stayIds: string[] }> {
+  if (usePgArrivals()) {
+    return cancelSalesDemoReservationsPg(hostelId, SALES_DEMO_EXTERNAL_PREFIX);
+  }
+  return cancelSalesDemoReservationsLive(hostelId, SALES_DEMO_EXTERNAL_PREFIX);
 }
 
 export async function assignReservationBed(
