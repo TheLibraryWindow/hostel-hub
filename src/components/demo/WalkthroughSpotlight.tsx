@@ -6,10 +6,39 @@ import { createPortal } from "react-dom";
 type Box = { top: number; left: number; width: number; height: number };
 
 const PAD = 12;
+/** Keep the ring clear of the guest/staff bottom dock. */
+const DOCK_GAP = 12;
+/** Extra clip so soft ring glow never paints over dock icons. */
+const DOCK_CLIP_PAD = 4;
 /** Reject near-zero rects that produce the “thin left slit” bug. */
 const MIN_WIDTH = 120;
 const MIN_HEIGHT = 32;
 const RADIUS = 14;
+
+/** Top edge of a visible bottom dock, or null when none is showing. */
+function visibleDockTop(): number | null {
+  const docks = document.querySelectorAll<HTMLElement>(
+    ".guest-nav--dock, .staff-nav--dock",
+  );
+  let top: number | null = null;
+  for (const dock of docks) {
+    const style = window.getComputedStyle(dock);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    const r = dock.getBoundingClientRect();
+    if (r.height < 8 || r.width < 8) continue;
+    top = top === null ? r.top : Math.min(top, r.top);
+  }
+  return top;
+}
+
+/** Clip the portaled overlay so its glow cannot cover the bottom dock. */
+function dockClipPath(): string | undefined {
+  const dockTop = visibleDockTop();
+  if (dockTop === null) return undefined;
+  const bottom = Math.max(0, window.innerHeight - dockTop + DOCK_CLIP_PAD);
+  if (bottom < 1) return undefined;
+  return `inset(0px 0px ${bottom}px 0px)`;
+}
 
 /**
  * Highlights `[data-tour="…"]` with a green ring only (no page dim).
@@ -26,13 +55,26 @@ export function WalkthroughSpotlight({
 }) {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [clipPath, setClipPath] = useState<string | undefined>(undefined);
   const ringRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const boxRef = useRef<Box | null>(null);
   const animateGeometryRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const syncDockClip = () => {
+    const next = dockClipPath() ?? "";
+    if (rootRef.current) {
+      rootRef.current.style.clipPath = next;
+    }
+    setClipPath((prev) => {
+      const normalized = next || undefined;
+      return prev === normalized ? prev : normalized;
+    });
+  };
 
   const paintRing = (next: Box | null, animate: boolean) => {
     const el = ringRef.current;
@@ -59,14 +101,14 @@ export function WalkthroughSpotlight({
     setVisible(true);
   };
 
-  // Apply any pending box once the ring node mounts.
+  // Apply any pending box once the ring node mounts (deps only — not every paint).
   useEffect(() => {
     if (!mounted || !target) return;
     if (boxRef.current) {
       paintRing(boxRef.current, animateGeometryRef.current);
       animateGeometryRef.current = false;
     }
-  });
+  }, [mounted, target]);
 
   useEffect(() => {
     if (!target) {
@@ -94,6 +136,7 @@ export function WalkthroughSpotlight({
       if (cancelled) return;
       const animate = animateGeometryRef.current;
       paintRing(next, animate);
+      syncDockClip();
       animateGeometryRef.current = false;
     };
 
@@ -101,10 +144,16 @@ export function WalkthroughSpotlight({
       const r = el.getBoundingClientRect();
       if (r.width < MIN_WIDTH || r.height < MIN_HEIGHT) return null;
 
+      const dockTop = visibleDockTop();
+      const maxBottom =
+        dockTop !== null
+          ? Math.max(0, dockTop - DOCK_GAP)
+          : window.innerHeight;
+
       const top = Math.max(0, r.top - PAD);
       const left = Math.max(0, r.left - PAD);
       const right = Math.min(window.innerWidth, r.right + PAD);
-      const bottom = Math.min(window.innerHeight, r.bottom + PAD);
+      const bottom = Math.min(maxBottom, r.bottom + PAD);
       const width = right - left;
       const height = bottom - top;
 
@@ -211,7 +260,12 @@ export function WalkthroughSpotlight({
   if (!mounted || !target) return null;
 
   return createPortal(
-    <div className="walkthrough-spotlight" aria-hidden>
+    <div
+      ref={rootRef}
+      className="walkthrough-spotlight"
+      aria-hidden
+      style={clipPath ? { clipPath } : undefined}
+    >
       <div
         ref={ringRef}
         className={`walkthrough-spotlight__ring${visible ? " is-visible" : ""}`}

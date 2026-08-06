@@ -2,6 +2,10 @@
 
 export const WALKTHROUGH_COOKIE = "hh_walkthrough";
 export const WALKTHROUGH_STORAGE_KEY = "hh_walkthrough_state_v2";
+/** Stage CTAs (e.g. “Open our guest app”) dispatch this to advance like Next. */
+export const WALKTHROUGH_ADVANCE_EVENT = "hh-walkthrough-advance";
+/** Session-persisted coach drag offset `{ x, y }` in CSS pixels. */
+export const WALKTHROUGH_COACH_OFFSET_KEY = "hh_walkthrough_coach_offset_v1";
 
 export type WalkthroughState = {
   stepIndex: number;
@@ -211,6 +215,7 @@ export function saveWalkthroughState(state: WalkthroughState) {
 export function clearWalkthroughClient() {
   if (typeof window === "undefined") return;
   window.sessionStorage.removeItem(WALKTHROUGH_STORAGE_KEY);
+  window.sessionStorage.removeItem(WALKTHROUGH_COACH_OFFSET_KEY);
   writeWalkthroughCookie(false);
   document.documentElement.classList.remove("walkthrough-active");
 }

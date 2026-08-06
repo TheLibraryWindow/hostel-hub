@@ -1,7 +1,10 @@
 "use client";
 
 import { WalkthroughHost } from "@/components/demo/WalkthroughHost";
-import { loadWalkthroughState } from "@/lib/demo-walkthrough";
+import {
+  loadWalkthroughState,
+  WALKTHROUGH_ADVANCE_EVENT,
+} from "@/lib/demo-walkthrough";
 import { useEffect, useState } from "react";
 
 /** Hostel confirmation email mock — CTA opens the real trip page on Next. */
@@ -35,7 +38,15 @@ export function StageHostelEmail() {
           email on purpose.
         </p>
         <div data-tour="stage-email-cta" className="demo-stage-mail__cta-wrap">
-          <span className="demo-stage-mail__cta">Open our guest app</span>
+          <button
+            type="button"
+            className="demo-stage-mail__cta"
+            onClick={() => {
+              window.dispatchEvent(new Event(WALKTHROUGH_ADVANCE_EVENT));
+            }}
+          >
+            Open our guest app
+          </button>
         </div>
         <p className="demo-stage-mail__footer">Garden Hostel · Lavapiés, Madrid</p>
       </div>

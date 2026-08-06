@@ -11,10 +11,12 @@ import {
 import { createPortal } from "react-dom";
 import { HostelChatWidget } from "@/components/chat/HostelChatWidget";
 import { WalkthroughCoach } from "@/components/demo/WalkthroughCoach";
+import { WalkthroughNavLock } from "@/components/demo/WalkthroughNavLock";
 import {
   clearWalkthroughClient,
   loadWalkthroughState,
   saveWalkthroughState,
+  WALKTHROUGH_ADVANCE_EVENT,
   WALKTHROUGH_STEPS,
   type WalkthroughState,
 } from "@/lib/demo-walkthrough";
@@ -176,6 +178,14 @@ export function WalkthroughHost() {
   goToStepRef.current = goToStep;
 
   useEffect(() => {
+    function advance() {
+      const current = stateRef.current;
+      if (!current) return;
+      if (current.stepIndex < WALKTHROUGH_STEPS.length - 1) {
+        goToStepRef.current(current.stepIndex + 1, current);
+      }
+    }
+
     function onKey(e: KeyboardEvent) {
       const current = stateRef.current;
       if (!current) return;
@@ -183,9 +193,7 @@ export function WalkthroughHost() {
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "ArrowRight" || e.key === "Enter") {
         e.preventDefault();
-        if (current.stepIndex < WALKTHROUGH_STEPS.length - 1) {
-          goToStepRef.current(current.stepIndex + 1, current);
-        }
+        advance();
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
@@ -194,9 +202,21 @@ export function WalkthroughHost() {
         }
       }
     }
+
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(WALKTHROUGH_ADVANCE_EVENT, advance);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(WALKTHROUGH_ADVANCE_EVENT, advance);
+    };
   }, []);
+
+  const leaveDemo = useCallback(() => {
+    clearWalkthroughClient();
+    setState(null);
+    void endWalkthrough();
+    router.push("/");
+  }, [router]);
 
   if (!hydrated || !state) return null;
 
@@ -222,6 +242,7 @@ export function WalkthroughHost() {
   return (
     <>
       {fadeOverlay}
+      <WalkthroughNavLock active onLeaveDemo={leaveDemo} />
       <WalkthroughCoach
         title={step.title}
         body={step.body}
@@ -235,11 +256,7 @@ export function WalkthroughHost() {
         error={error}
         onBack={() => goToStep(state.stepIndex - 1, state)}
         onNext={() => goToStep(state.stepIndex + 1, state)}
-        onEnd={() => {
-          clearWalkthroughClient();
-          setState(null);
-          void endWalkthrough();
-        }}
+        onEnd={leaveDemo}
         onReplay={() => {
           startBusy(async () => {
             setError(null);

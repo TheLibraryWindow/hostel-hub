@@ -5493,11 +5493,15 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
   padding-bottom: 10rem;
 }
 
-/* Portaled to body — above app chrome, below coach (80). Ring only, no dim. */
+/*
+  Portaled to body — above page chrome, below docks (72) / fade (75) / coach (80).
+  Ring only, no dim. JS also clip-paths the dock band so glow cannot cover icons
+  when the phone shell traps fixed nav in a lower stacking context.
+*/
 .walkthrough-spotlight {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 35;
   pointer-events: none;
 }
 
@@ -5514,6 +5518,25 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
 
 .walkthrough-spotlight__ring.is-visible {
   opacity: 1;
+}
+
+/*
+  Bottom tab icons must sit above the teal/blue spotlight ring.
+  Raise docks above the ring (35) and keep them below step-fade / coach.
+*/
+html.walkthrough-active .guest-nav--dock,
+html.walkthrough-active .staff-nav--dock {
+  z-index: 72;
+  isolation: isolate;
+}
+
+/* Untrap fixed docks from the phone-frame containing block during walkthrough. */
+html.walkthrough-active.demo-view-phone .demo-app-shell {
+  overflow: visible !important;
+}
+
+html.walkthrough-active.demo-view-phone .staff-nav--dock {
+  position: fixed;
 }
 
 /* Soft crossfade between walkthrough steps */
@@ -5682,11 +5705,22 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
 .demo-stage-mail__cta {
   display: inline-flex;
   padding: 0.7rem 1.1rem;
+  border: 0;
   border-radius: 0.55rem;
   background: #1f8a72;
   color: #fff;
   font-weight: 700;
   font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.demo-stage-mail__cta:hover {
+  filter: brightness(1.05);
+}
+
+.demo-stage-mail__cta:focus-visible {
+  outline: 2px solid #0b2f36;
+  outline-offset: 3px;
 }
 
 .demo-stage-mail__footer {
@@ -5758,18 +5792,31 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* Default bottom; JS overrides to clear a visible guest/staff dock. */
+  bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
   z-index: 80;
   display: flex;
   justify-content: center;
-  padding: 0.75rem 0.85rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.75rem 0.85rem;
   pointer-events: none;
+  will-change: transform;
+}
+
+.walkthrough-coach.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.walkthrough-coach.is-dragging .walkthrough-coach__card {
+  box-shadow:
+    0 22px 52px rgba(11, 47, 54, 0.26),
+    0 1px 0 rgba(255, 255, 255, 0.7) inset;
 }
 
 .walkthrough-coach__card {
   pointer-events: auto;
   width: min(100%, 26rem);
-  padding: 0.95rem 1rem 0.85rem;
+  padding: 0.35rem 1rem 0.85rem;
   border-radius: 1rem;
   background: #fff;
   color: #142428;
@@ -5777,6 +5824,29 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
   box-shadow:
     0 16px 40px rgba(11, 47, 54, 0.18),
     0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+
+.walkthrough-coach__handle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 1.15rem;
+  margin: 0 -0.25rem 0.15rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.walkthrough-coach.is-dragging .walkthrough-coach__handle {
+  cursor: grabbing;
+}
+
+.walkthrough-coach__handle-bar {
+  display: block;
+  width: 2.35rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: rgba(20, 36, 40, 0.22);
 }
 
 .walkthrough-coach__meta {
@@ -5912,6 +5982,66 @@ html.walkthrough-active .guest-app--map .guest-shell--map {
   margin-top: 0.55rem;
   font-size: 0.72rem;
   color: #8a9a9e;
+}
+
+/* Off-script nav blocked during walkthrough */
+.walkthrough-nav-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem 1rem;
+  background: color-mix(in srgb, #0b2f36 42%, transparent);
+  pointer-events: auto;
+}
+
+.walkthrough-nav-lock__card {
+  width: min(100%, 22rem);
+  padding: 1.15rem 1.15rem 1.05rem;
+  border-radius: 1rem;
+  background: #fff;
+  color: #142428;
+  border: 1px solid rgba(20, 36, 40, 0.08);
+  box-shadow:
+    0 18px 48px rgba(11, 47, 54, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  animation: walkthrough-copy-in 0.28s ease both;
+}
+
+.walkthrough-nav-lock__eyebrow {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b7c80;
+}
+
+.walkthrough-nav-lock__title {
+  margin-top: 0.4rem;
+  font-family: var(--font-syne), system-ui, sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #142428;
+}
+
+.walkthrough-nav-lock__body {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #3d4f54;
+}
+
+.walkthrough-nav-lock__actions {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
 }
 
 /* ─── Hostel face chat widget ──────────────────────────── */
