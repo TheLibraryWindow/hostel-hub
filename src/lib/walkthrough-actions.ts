@@ -146,15 +146,23 @@ async function clearGuestSessionQuiet() {
   jar.delete(GUEST_SESSION_COOKIE);
 }
 
-/** Seed a sales booking and activate the walkthrough cookie. */
-export async function startWalkthrough(): Promise<WalkthroughStartResult> {
+/**
+ * Mint a fresh sales-demo booking in Needs bed.
+ * Used at walkthrough start and when Garden reset / stale client state wiped Alex.
+ */
+async function createFreshSalesDemoReservation(
+  guestName = "Alex",
+): Promise<
+  | { reservation: Reservation; booked: SalesBookState }
+  | { error: string }
+> {
   await resetSalesDemoBookings();
-  await clearGuestSessionQuiet();
-  await setStaffOwnerSession();
-
   const fd = new FormData();
-  fd.set("guestName", "Alex");
-  fd.set("guestEmail", "alex@traveller.demo");
+  fd.set("guestName", guestName.trim() || "Alex");
+  fd.set(
+    "guestEmail",
+    `${(guestName.trim() || "Alex").toLowerCase().replace(/[^a-z0-9]+/g, ".")}@traveller.demo`,
+  );
   fd.set("nights", "2");
   const booked: SalesBookState = await bookSalesDemoStay({}, fd);
   if (!booked.success || !booked.tripToken || !booked.tripPath) {
@@ -165,11 +173,52 @@ export async function startWalkthrough(): Promise<WalkthroughStartResult> {
   const reservation = list.find(
     (r) =>
       r.tripToken === booked.tripToken ||
-      isSalesDemoExternalId(r.externalId),
+      (isSalesDemoExternalId(r.externalId) && r.status === "expected"),
   );
   if (!reservation) {
     return { error: "Demo booking was created but couldn’t be found." };
   }
+  return { reservation, booked };
+}
+
+/**
+ * Keep a Needs-bed sales booking alive for Arrivals spotlight steps.
+ * Recreates after Garden reset or when client walkthrough state is stale.
+ */
+export async function ensureWalkthroughNeedsBedBooking(
+  reservationId: string,
+  tripToken?: string,
+  guestName = "Alex",
+): Promise<WalkthroughActionResult> {
+  await setStaffOwnerSession();
+  const existing = await resolveWalkthroughReservation(
+    reservationId,
+    tripToken,
+  );
+  if (existing?.status === "expected") {
+    return reservationResultFields(existing);
+  }
+
+  const created = await createFreshSalesDemoReservation(guestName);
+  if ("error" in created) return { error: created.error };
+
+  revalidateWalkthroughPaths();
+  return {
+    ...reservationResultFields(created.reservation),
+    pin: "",
+  };
+}
+
+/** Seed a sales booking and activate the walkthrough cookie. */
+export async function startWalkthrough(): Promise<WalkthroughStartResult> {
+  await clearGuestSessionQuiet();
+  await setStaffOwnerSession();
+
+  const created = await createFreshSalesDemoReservation("Alex");
+  if ("error" in created) {
+    return { error: created.error };
+  }
+  const { reservation, booked } = created;
 
   const jar = await cookies();
   jar.set("hh_walkthrough", "1", {
@@ -185,8 +234,8 @@ export async function startWalkthrough(): Promise<WalkthroughStartResult> {
   return {
     state: {
       stepIndex: 0,
-      tripToken: booked.tripToken,
-      tripPath: booked.tripPath,
+      tripToken: booked.tripToken!,
+      tripPath: booked.tripPath!,
       reservationId: reservation.id,
       guestName: booked.guestName ?? reservation.guestName,
       hostelCode: booked.hostelCode ?? SALES_DEMO_HOSTEL_CODE,
@@ -211,14 +260,26 @@ export async function clearWalkthroughGuestSession(): Promise<WalkthroughActionR
 export async function walkthroughAssignBed(
   reservationId: string,
   tripToken?: string,
+  guestName = "Alex",
 ): Promise<WalkthroughActionResult> {
   await setStaffOwnerSession();
-  const reservation = await resolveWalkthroughReservation(
+  let reservation = await resolveWalkthroughReservation(
     reservationId,
     tripToken,
   );
   if (!reservation) {
-    return { error: "Demo reservation not found." };
+    const seeded = await ensureWalkthroughNeedsBedBooking(
+      reservationId,
+      tripToken,
+      guestName,
+    );
+    if (seeded.error || !seeded.reservationId) {
+      return { error: seeded.error ?? "Demo reservation not found." };
+    }
+    reservation = await getReservation(seeded.reservationId);
+    if (!reservation) {
+      return { error: "Demo reservation not found." };
+    }
   }
 
   // Already past assign (UI or prior Next) — succeed quietly.
@@ -264,6 +325,7 @@ export async function walkthroughAssignBed(
 export async function walkthroughCheckIn(
   reservationId: string,
   tripToken?: string,
+  guestName = "Alex",
 ): Promise<WalkthroughActionResult> {
   await setStaffOwnerSession();
   let reservation = await resolveWalkthroughReservation(
@@ -271,7 +333,18 @@ export async function walkthroughCheckIn(
     tripToken,
   );
   if (!reservation) {
-    return { error: "Demo reservation not found." };
+    const seeded = await ensureWalkthroughNeedsBedBooking(
+      reservationId,
+      tripToken,
+      guestName,
+    );
+    if (seeded.error || !seeded.reservationId) {
+      return { error: seeded.error ?? "Demo reservation not found." };
+    }
+    reservation = await getReservation(seeded.reservationId);
+    if (!reservation) {
+      return { error: "Demo reservation not found." };
+    }
   }
 
   if (reservation.status === "checked_in") {
@@ -283,7 +356,11 @@ export async function walkthroughCheckIn(
   }
 
   if (reservation.status === "expected" || !reservation.bedId) {
-    const assigned = await walkthroughAssignBed(reservation.id, tripToken);
+    const assigned = await walkthroughAssignBed(
+      reservation.id,
+      tripToken,
+      guestName,
+    );
     if (assigned.error) return assigned;
     reservation =
       (await getReservation(assigned.reservationId ?? reservation.id)) ?? null;

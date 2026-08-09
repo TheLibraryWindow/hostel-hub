@@ -23,6 +23,7 @@ import {
 import {
   clearWalkthroughGuestSession,
   endWalkthrough,
+  ensureWalkthroughNeedsBedBooking,
   ensureWalkthroughStaffSession,
   restartWalkthrough,
   walkthroughAssignBed,
@@ -44,12 +45,16 @@ function applyActionResult(
   state: WalkthroughState,
   result: WalkthroughActionResult,
 ): WalkthroughState {
+  const reservationChanged = Boolean(
+    result.reservationId && result.reservationId !== state.reservationId,
+  );
   return {
     ...state,
     reservationId: result.reservationId ?? state.reservationId,
     tripToken: result.tripToken ?? state.tripToken,
     tripPath: result.tripPath ?? state.tripPath,
-    pin: result.pin || state.pin,
+    // Fresh Needs-bed booking must drop a stale PIN from an earlier run.
+    pin: reservationChanged ? (result.pin ?? "") : result.pin || state.pin,
   };
 }
 
@@ -70,10 +75,20 @@ async function runEnsures(
       const result = await ensureWalkthroughStaffSession();
       if (result.error) return { state: next, error: result.error };
     }
+    if (ensure === "needs-bed-booking") {
+      const result = await ensureWalkthroughNeedsBedBooking(
+        next.reservationId,
+        next.tripToken,
+        next.guestName,
+      );
+      if (result.error) return { state: next, error: result.error };
+      next = applyActionResult(next, result);
+    }
     if (ensure === "assign-bed") {
       const result = await walkthroughAssignBed(
         next.reservationId,
         next.tripToken,
+        next.guestName,
       );
       if (result.error) return { state: next, error: result.error };
       next = applyActionResult(next, result);
@@ -82,6 +97,7 @@ async function runEnsures(
       const result = await walkthroughCheckIn(
         next.reservationId,
         next.tripToken,
+        next.guestName,
       );
       if (result.error) return { state: next, error: result.error };
       next = applyActionResult(next, result);
@@ -91,6 +107,7 @@ async function runEnsures(
         const checked = await walkthroughCheckIn(
           next.reservationId,
           next.tripToken,
+          next.guestName,
         );
         if (checked.error) return { state: next, error: checked.error };
         next = applyActionResult(next, checked);

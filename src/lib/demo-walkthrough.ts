@@ -39,6 +39,7 @@ export type WalkthroughStepId =
 
 export type WalkthroughEnsure =
   | "staff-session"
+  | "needs-bed-booking"
   | "assign-bed"
   | "check-in"
   | "guest-session"
@@ -103,7 +104,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     body: "Export a spreadsheet from Cloudbeds (or any booking system) and upload it here. No retyping names. Duplicate booking numbers are skipped.",
     spotlight: "arrivals-csv-import",
     path: () => "/staff/arrivals",
-    ensure: ["staff-session"],
+    ensure: ["staff-session", "needs-bed-booking"],
   },
   {
     id: "desk-assign",
@@ -111,7 +112,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     body: "New bookings sit in “Needs bed”. Reception picks an empty bunk. Still no phone unlock code yet.",
     spotlight: "arrivals-needs-bed",
     path: () => "/staff/arrivals",
-    ensure: ["staff-session"],
+    ensure: ["staff-session", "needs-bed-booking"],
   },
   {
     id: "desk-checkin",
