@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { GuestChapterScrollComplete } from "@/components/guest/GuestChapterScrollComplete";
 import { formatDayTime, formatPrice, sameDayEventLabel } from "@/lib/guest";
 import type { HostelEvent } from "@/lib/types";
@@ -97,6 +97,18 @@ function buildMonthCells(year: number, month0: number): MonthCell[] {
   return cells;
 }
 
+function scrollDayPanelIntoView(panel: HTMLElement | null) {
+  if (!panel) return;
+  // Wait a frame so the selected-day list has painted before scrolling.
+  window.requestAnimationFrame(() => {
+    panel.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+      inline: "nearest",
+    });
+  });
+}
+
 /** View-only month calendar of hostel Out events. */
 export function GuestOutCalendar({
   events,
@@ -111,6 +123,7 @@ export function GuestOutCalendar({
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [selectedDay, setSelectedDay] = useState<string | null>(todayKey);
+  const dayPanelRef = useRef<HTMLDivElement>(null);
 
   const byDay = useMemo(() => {
     const map = new Map<string, HostelEvent[]>();
@@ -140,6 +153,11 @@ export function GuestOutCalendar({
     setViewMonth(d.getMonth());
   }
 
+  function selectDay(key: string) {
+    setSelectedDay(key);
+    scrollDayPanelIntoView(dayPanelRef.current);
+  }
+
   return (
     <div className="guest-out-cal" aria-label="Events calendar">
       <div className="guest-out-cal__toolbar">
@@ -160,7 +178,7 @@ export function GuestOutCalendar({
               const n = new Date();
               setViewYear(n.getFullYear());
               setViewMonth(n.getMonth());
-              setSelectedDay(todayKey());
+              selectDay(todayKey());
             }}
           >
             Today
@@ -203,7 +221,7 @@ export function GuestOutCalendar({
               ]
                 .filter(Boolean)
                 .join(" ")}
-              onClick={() => setSelectedDay(cell.key)}
+              onClick={() => selectDay(cell.key)}
               aria-label={`${formatDayHeading(cell.key)}${
                 cellEvents.length
                   ? `, ${cellEvents.length} event${cellEvents.length === 1 ? "" : "s"}`
@@ -229,7 +247,11 @@ export function GuestOutCalendar({
         })}
       </div>
 
-      <div className="guest-out-cal__day-panel" aria-live="polite">
+      <div
+        ref={dayPanelRef}
+        className="guest-out-cal__day-panel"
+        aria-live="polite"
+      >
         <p className="type-label text-text-muted">
           {selectedDay ? formatDayHeading(selectedDay) : "Pick a day"}
         </p>

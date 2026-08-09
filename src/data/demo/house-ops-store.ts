@@ -1,10 +1,9 @@
 import {
-  getTravellerById,
   rooms as allRooms,
   beds as allBeds,
 } from "@/data/demo/seed";
 import { listHandoverNotes } from "@/data/demo/staff-store";
-import { getActiveStaysLive } from "@/data/demo/stay-store";
+import { getActiveStays, getTraveller } from "@/data/stays";
 import { getState, updateState } from "@/data/persist/live-db";
 import { isSameLocalDay } from "@/lib/guest";
 import type {
@@ -211,8 +210,11 @@ export function setFaultTicketSeverity(
  * Idempotent — won't overwrite an existing turn for the same bed.
  * Skips disk commit when nothing new is created (House page lists often).
  */
-export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[] {
-  const leaving = getActiveStaysLive(hostelId).filter((s) =>
+export async function syncDepartureTurns(
+  hostelId: string,
+  now = new Date(),
+): Promise<BedTurn[]> {
+  const leaving = (await getActiveStays(hostelId)).filter((s) =>
     isSameLocalDay(s.checkOut, now),
   );
   if (leaving.length === 0) return [];
@@ -241,6 +243,12 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
   });
   if (!needsCreate) return [];
 
+  const guestNames = new Map<string, string | undefined>();
+  for (const stay of leaving) {
+    const traveller = await getTraveller(stay.travellerId);
+    guestNames.set(stay.id, traveller?.firstName);
+  }
+
   return updateState((draft) => {
     const created: BedTurn[] = [];
 
@@ -266,7 +274,6 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
       );
       if (alreadyForStay) continue;
 
-      const traveller = getTravellerById(stay.travellerId);
       const turn: BedTurn = {
         id: `turn_${Date.now().toString(36)}_${stay.bedId.slice(-4)}`,
         hostelId,
@@ -274,7 +281,7 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
         bedId: stay.bedId,
         status: "dirty",
         reason: "departure",
-        guestName: traveller?.firstName,
+        guestName: guestNames.get(stay.id),
         stayId: stay.id,
         note: "Leaving today — spawned from roster",
         updatedAt: new Date().toISOString(),
@@ -287,8 +294,8 @@ export function syncDepartureTurns(hostelId: string, now = new Date()): BedTurn[
   });
 }
 
-export function listBedTurns(hostelId: string): BedTurn[] {
-  syncDepartureTurns(hostelId);
+export async function listBedTurns(hostelId: string): Promise<BedTurn[]> {
+  await syncDepartureTurns(hostelId);
   return sortTurns(getState().bedTurns.filter((t) => t.hostelId === hostelId));
 }
 
@@ -530,15 +537,15 @@ export function setIncidentReportStatus(
 }
 
 /** Live preview of what Close day would capture right now. */
-export function buildDailyCloseDraft(
+export async function buildDailyCloseDraft(
   hostelId: string,
   now = new Date(),
-): Omit<DailyCloseSnapshot, "id" | "closedAt" | "closedBy" | "note"> {
+): Promise<Omit<DailyCloseSnapshot, "id" | "closedAt" | "closedBy" | "note">> {
   const state = getState();
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostelId);
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const totalBeds = allBeds.filter((b) => roomIds.has(b.roomId)).length;
-  const active = getActiveStaysLive(hostelId, now);
+  const active = await getActiveStays(hostelId, now);
   const leavingToday = active.filter((s) => isSameLocalDay(s.checkOut, now))
     .length;
   const openFaults = state.faults.filter(
@@ -599,14 +606,14 @@ export function getDailyCloseForDate(
 }
 
 /** Save (or replace same-day) dated house snapshot. */
-export function saveDailyCloseSnapshot(input: {
+export async function saveDailyCloseSnapshot(input: {
   hostelId: string;
   closedBy?: string;
   note?: string;
   now?: Date;
-}): DailyCloseSnapshot {
+}): Promise<DailyCloseSnapshot> {
   const now = input.now ?? new Date();
-  const draft = buildDailyCloseDraft(input.hostelId, now);
+  const draft = await buildDailyCloseDraft(input.hostelId, now);
   return updateState((state) => {
     const snapshot: DailyCloseSnapshot = {
       id: `close_${Date.now().toString(36)}`,
@@ -632,18 +639,18 @@ export function saveDailyCloseSnapshot(input: {
   });
 }
 
-export function countOpenHouseOps(
+export async function countOpenHouseOps(
   hostelId: string,
   modules?: HouseOpsModules,
-): {
+): Promise<{
   openFaults: number;
   dirtyOrCleaning: number;
   foundItems: number;
   openRequests: number;
   pendingApprovals: number;
   openIncidents: number;
-} {
-  syncDepartureTurns(hostelId);
+}> {
+  await syncDepartureTurns(hostelId);
   const state = getState();
   const openFaults =
     !modules || modules.faultTickets

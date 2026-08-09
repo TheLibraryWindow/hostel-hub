@@ -10,12 +10,12 @@ import {
   listFreeBedsForHostel,
   listReservationsForHostel,
 } from "@/data/demo/reservation-store";
-import { findStayByAccess } from "@/data/demo/seed";
 import {
-  getLiveStay,
+  findStayByHostelCodeAndPin,
+  getStay,
   updateStayFolio,
   updateTravellerDeskProfile,
-} from "@/data/demo/stay-store";
+} from "@/data/stays";
 import {
   bookSalesDemoStay,
   resetSalesDemoBookings,
@@ -86,9 +86,9 @@ async function resolveWalkthroughReservation(
   return active[0] ?? null;
 }
 
-function pinFromStay(stayId: string | undefined): string {
+async function pinFromStay(stayId: string | undefined): Promise<string> {
   if (!stayId) return "";
-  const stay = getLiveStay(stayId);
+  const stay = await getStay(stayId);
   return stay?.demoPin && /^\d{6}$/.test(stay.demoPin) ? stay.demoPin : "";
 }
 
@@ -115,16 +115,16 @@ function revalidateWalkthroughPaths() {
 }
 
 /** Demo money + notes so House and Guests show a real guest file. */
-function enrichWalkthroughStay(stayId: string | undefined) {
+async function enrichWalkthroughStay(stayId: string | undefined) {
   if (!stayId) return;
-  const stay = getLiveStay(stayId);
+  const stay = await getStay(stayId);
   if (!stay) return;
-  updateStayFolio(stayId, {
+  await updateStayFolio(stayId, {
     totalCharge: 48,
     paidAmount: 24,
     folioNote: "Deposit paid online · €24 left — pay from House",
   });
-  updateTravellerDeskProfile(stay.travellerId, {
+  await updateTravellerDeskProfile(stay.travellerId, {
     deskNotes: "Demo guest — friendly, first time in Madrid.",
     tags: ["demo", "returning-friendly"],
   });
@@ -250,13 +250,13 @@ export async function walkthroughAssignBed(
         again.status === "checked_in" ||
         Boolean(again.bedId))
     ) {
-      enrichWalkthroughStay(again.stayId);
+      await enrichWalkthroughStay(again.stayId);
       return reservationResultFields(again);
     }
     return { error: "Couldn’t assign a bed for the walkthrough." };
   }
 
-  enrichWalkthroughStay(result.reservation.stayId);
+  await enrichWalkthroughStay(result.reservation.stayId);
   revalidateWalkthroughPaths();
   return reservationResultFields(result.reservation);
 }
@@ -275,10 +275,10 @@ export async function walkthroughCheckIn(
   }
 
   if (reservation.status === "checked_in") {
-    enrichWalkthroughStay(reservation.stayId);
+    await enrichWalkthroughStay(reservation.stayId);
     return {
       ...reservationResultFields(reservation),
-      pin: pinFromStay(reservation.stayId),
+      pin: await pinFromStay(reservation.stayId),
     };
   }
 
@@ -293,10 +293,10 @@ export async function walkthroughCheckIn(
   }
 
   if (reservation.status === "checked_in") {
-    enrichWalkthroughStay(reservation.stayId);
+    await enrichWalkthroughStay(reservation.stayId);
     return {
       ...reservationResultFields(reservation),
-      pin: pinFromStay(reservation.stayId),
+      pin: await pinFromStay(reservation.stayId),
     };
   }
 
@@ -305,16 +305,16 @@ export async function walkthroughCheckIn(
     // Already checked in via desk UI, or stay already active.
     const again = await getReservation(reservation.id);
     if (again?.status === "checked_in") {
-      enrichWalkthroughStay(again.stayId);
+      await enrichWalkthroughStay(again.stayId);
       return {
         ...reservationResultFields(again),
-        pin: pinFromStay(again.stayId),
+        pin: await pinFromStay(again.stayId),
       };
     }
     return { error: "Assign a bed first, then check them in." };
   }
 
-  enrichWalkthroughStay(updated.reservation.stayId);
+  await enrichWalkthroughStay(updated.reservation.stayId);
   revalidateWalkthroughPaths();
   return {
     ...reservationResultFields(updated.reservation),
@@ -331,7 +331,7 @@ export async function walkthroughSignInGuest(
     return { error: "Stay PIN isn’t ready yet — finish the check-in step." };
   }
 
-  const stay = findStayByAccess(SALES_DEMO_HOSTEL_CODE, trimmed);
+  const stay = await findStayByHostelCodeAndPin(SALES_DEMO_HOSTEL_CODE, trimmed);
   if (!stay) {
     return { error: "Couldn’t unlock the stay with that PIN." };
   }

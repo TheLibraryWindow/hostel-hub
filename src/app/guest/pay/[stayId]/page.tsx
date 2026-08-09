@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { DemoPayConfirmForm } from "@/components/guest/DemoPayConfirmForm";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { getStayBundle } from "@/data/demo/seed";
-import { isStayUnlocked, stayBalanceDue } from "@/data/demo/stay-store";
+import { getStayBundle, isStayUnlocked, stayBalanceDue } from "@/data/stays";
 import { getGuestStayId } from "@/lib/guest-actions";
 import { isStripeConfigured } from "@/lib/payments";
 
@@ -24,7 +23,7 @@ export default async function GuestDemoPayPage({
   if (!sessionStayId) redirect("/guest/access");
   if (sessionStayId !== stayId) redirect("/guest");
 
-  const bundle = getStayBundle(stayId);
+  const bundle = await getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
   const { stay, traveller, hostel } = bundle;
@@ -39,7 +38,11 @@ export default async function GuestDemoPayPage({
   }
 
   return (
-    <GuestPageShell hostelId={hostel.id} showNav={false}>
+    <GuestPageShell
+      hostelId={hostel.id}
+      hostelName={hostel.name}
+      showNav={false}
+    >
       <div className="guest-pay animate-fade-rise pt-2 max-w-md mx-auto">
         <p className="type-label text-accent-primary">Pay balance</p>
         <h1 className="mt-3 type-page">Settle your stay</h1>

@@ -1,40 +1,41 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BrandMark } from "@/components/BrandMark";
 import { DemoToolbar } from "@/components/demo/DemoToolbar";
 import { DEMO_HOSTEL_CODE, DEMO_STAY_PIN } from "@/data/demo/credentials";
 import { LANDING_PLANS } from "@/lib/plans";
 
 const guestBeats = [
   {
-    title: "Unlock in seconds",
-    body: "Hostel code + stay PIN. No app store, no account for a single stay.",
+    title: "Unlock with a stay PIN",
+    body: "Hostel code + the 6-digit PIN from check-in. No app store download, no account for a single stay.",
   },
   {
-    title: "Answers before the desk",
-    body: "Wi‑Fi, room, door notes, checkout and house rules — tap to copy.",
+    title: "House opens on their phone",
+    body: "Wi‑Fi (tap to copy), door notes, checkout, house rules, and the balance they still owe — settle without chasing a card at the desk.",
   },
   {
-    title: "What to do tonight",
-    body: "Hostel events, scouted nights and nearby places on one map — Pro houses get the deals.",
+    title: "Out, events, and deals",
+    body: "Hostel events plus recommended places on a map in your look. Pro houses add scouted nights and venue deals.",
   },
   {
     title: "Meet people safely",
-    body: "Hangouts from guests staying now. Room and bed stay private.",
+    body: "Optional hangouts from guests staying now. Room and bed stay private.",
   },
 ] as const;
 
 const receptionBeats = [
   {
-    title: "Fewer repeat questions",
-    body: "Guests open their stay on their phone instead of queuing for Wi‑Fi passwords.",
+    title: "Arrivals without retyping",
+    body: "Import today’s bookings, assign a bed, check them in, and hand over a PIN — or revoke it when they leave.",
   },
   {
-    title: "Issue access from reception",
-    body: "Create a stay, hand over a PIN or QR, revoke when they leave.",
+    title: "Fewer “what’s the Wi‑Fi?” loops",
+    body: "Guests open the welcome pack on their phone instead of queueing for passwords, door codes, and house rules.",
   },
   {
-    title: "Announce once",
-    body: "Kitchen closed, rooftop social, water cut — push a notice to current guests.",
+    title: "One desk for the shift",
+    body: "Occupancy and money owed at a glance, guest files with notes and history, and announcements pushed to current stays.",
   },
 ] as const;
 
@@ -58,26 +59,28 @@ export default function HomePage() {
         />
         <div className="hh-grain absolute inset-0 opacity-40" aria-hidden />
 
-        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
-          <p className="font-[family-name:var(--font-syne)] text-sm font-bold tracking-[0.18em] uppercase text-text-inverse/80">
-            HostelHub
-          </p>
-          <nav className="flex items-center gap-1 text-sm sm:gap-2" aria-label="Primary">
+        <header className="landing-hero__nav">
+          <BrandMark
+            label="HostelHub"
+            className="hh-brand--inverse"
+            homeLabel="HostelHub home"
+          />
+          <nav className="landing-hero__links" aria-label="Primary">
             <a
               href="#pricing"
-              className="hidden px-3 py-2 text-text-inverse/75 transition-colors hover:text-text-inverse sm:inline"
+              className="landing-hero__link landing-hero__link--pricing"
             >
               Pricing
             </a>
-            <Link
-              href="/staff/access"
-              className="px-3 py-2 text-text-inverse/75 transition-colors hover:text-text-inverse"
-            >
+            <Link href="/guest/access" className="landing-hero__link">
+              Guest
+            </Link>
+            <Link href="/staff/access" className="landing-hero__link">
               Reception
             </Link>
             <Link
               href="/demo"
-              className="bg-accent-primary px-4 py-2.5 font-semibold text-text-on-accent transition-colors hover:bg-accent-primary-hover"
+              className="landing-hero__cta"
               style={{ borderRadius: "var(--radius-control)" }}
             >
               Watch sales demo
@@ -93,12 +96,13 @@ export default function HomePage() {
           <div className="landing-hero__split">
             <div className="landing-hero__copy">
               <h1 className="animate-fade-rise animate-delay-1 type-hero text-text-inverse">
-                Everything your guests need after booking — in one place.
+                Check them in. Hand them a PIN. Their stay lives on their phone.
               </h1>
               <p className="mt-4 max-w-md animate-fade-rise animate-delay-2 type-body text-text-inverse/80">
-                Give arriving travellers a digital welcome pack: Wi‑Fi, stay
-                notes, events and a calm way to find each other. Reception
-                answers fewer of the same questions.
+                HostelHub is the digital welcome pack for independent hostels:
+                Wi‑Fi and stay notes, house rules, events and Out on a map, and a
+                calm way to meet people — while reception runs arrivals, PINs,
+                and fewer repeat questions.
               </p>
               <div className="mt-8 flex flex-wrap gap-3 animate-fade-rise animate-delay-3">
                 <Link
@@ -107,6 +111,13 @@ export default function HomePage() {
                   style={{ borderRadius: "var(--radius-control)" }}
                 >
                   Watch the sales demo
+                </Link>
+                <Link
+                  href="/guest/access"
+                  className="border border-text-inverse/35 bg-text-inverse/10 px-5 py-3.5 font-medium text-text-inverse backdrop-blur-sm transition-colors hover:bg-text-inverse/18"
+                  style={{ borderRadius: "var(--radius-control)" }}
+                >
+                  Open guest demo
                 </Link>
                 <Link
                   href="/staff/access"
@@ -126,38 +137,65 @@ export default function HomePage() {
 
             <aside
               className="landing-preview animate-fade-rise animate-delay-3"
-              aria-label="Guest experience preview"
+              aria-label="Welcome pack and desk preview"
             >
-              <p className="type-label text-accent-peach/90">Guest phone</p>
+              <p className="type-label text-accent-peach/90">How it works</p>
               <div className="landing-preview__frame mt-3">
-                <p className="type-caption text-text-muted">House</p>
+                <p className="type-caption text-text-muted">On their phone</p>
                 <p className="mt-2 font-[family-name:var(--font-syne)] text-xl font-bold tracking-tight text-text-primary">
-                  Good afternoon, Maya.
+                  Digital welcome pack
                 </p>
                 <p className="mt-1 type-body-sm text-text-secondary">
-                  The Garden Hostel · Malasaña · 3 nights left
+                  Unlock with hostel code + stay PIN — this stay only.
                 </p>
+
+                <div className="landing-preview__creds mt-4">
+                  <div>
+                    <p className="type-label text-text-muted">Hostel code</p>
+                    <p className="mt-0.5 font-[family-name:var(--font-syne)] text-sm font-bold tracking-wide text-text-primary">
+                      {DEMO_HOSTEL_CODE}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="type-label text-text-muted">Stay PIN</p>
+                    <p className="mt-0.5 font-[family-name:var(--font-syne)] text-sm font-bold tracking-wide text-text-primary">
+                      {DEMO_STAY_PIN}
+                    </p>
+                  </div>
+                </div>
+
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <div className="landing-preview__chip landing-preview__chip--jade">
                     <p className="type-label">Wi‑Fi</p>
                     <p className="mt-1 type-body-sm font-medium">
-                      GardenHostel-Guest
+                      Tap to copy
                     </p>
-                    <p className="mt-0.5 type-caption">Tap to copy</p>
+                    <p className="mt-0.5 type-caption">Door · checkout · rules</p>
                   </div>
                   <div className="landing-preview__chip landing-preview__chip--mist">
-                    <p className="type-label">Reception</p>
-                    <p className="mt-1 type-body-sm font-medium">08:00–23:00</p>
-                    <p className="mt-0.5 type-caption">Call desk</p>
+                    <p className="type-label">People</p>
+                    <p className="mt-1 type-body-sm font-medium">Hangouts</p>
+                    <p className="mt-0.5 type-caption">No room numbers</p>
                   </div>
                 </div>
+
                 <div className="landing-preview__event mt-3">
-                  <p className="type-label text-accent-peach/90">Next out</p>
+                  <p className="type-label text-accent-peach/90">Out &amp; events</p>
                   <p className="mt-1 type-body-sm font-medium text-text-inverse">
-                    Hostel family dinner
+                    Tonight on the map
                   </p>
                   <p className="mt-0.5 type-caption text-text-inverse/70">
-                    Tonight · €12 · courtyard
+                    Hostel dinner · nearby places · Pro deals
+                  </p>
+                </div>
+
+                <div className="landing-preview__desk mt-3">
+                  <p className="type-label text-text-muted">At reception</p>
+                  <p className="mt-1 type-body-sm font-medium text-text-primary">
+                    Check in → issue PIN → fewer queues
+                  </p>
+                  <p className="mt-0.5 type-caption text-text-secondary">
+                    Arrivals, guest files, announcements
                   </p>
                 </div>
               </div>
@@ -171,7 +209,7 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-6xl">
           <p className="type-label text-text-muted">For guests</p>
           <h2 className="mt-2 max-w-lg type-section">
-            A welcome pack that lives on their phone — not another dashboard.
+            After the PIN, everything they ask the desk for — already on their phone.
           </h2>
           <ul className="landing-beats mt-10">
             {guestBeats.map((beat, index) => (
@@ -202,7 +240,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl">
           <p className="type-label text-accent-peach/90">For reception</p>
           <h2 className="mt-2 max-w-lg type-section text-text-inverse">
-            Less repetition at the desk. Clearer nights for your team.
+            Run the desk: arrivals, PINs, guest history — without repeating Wi‑Fi all day.
           </h2>
           <ul className="mt-10 grid gap-8 md:grid-cols-3">
             {receptionBeats.map((beat) => (
@@ -229,12 +267,12 @@ export default function HomePage() {
         <div className="mx-auto max-w-6xl">
           <p className="type-label text-text-muted">Pricing</p>
           <h2 className="mt-2 max-w-lg type-section">
-            Simple plans for independent hostels.
+            Plans that grow with the house — from welcome pack to full desk ops.
           </h2>
           <p className="mt-3 max-w-xl type-body-sm text-text-secondary">
-            Placeholder pricing for demos — editable before any real billing.
-            Start with guest access; add community and marketplace when you need
-            them.
+            Demo pricing only — editable before real billing. Start with PIN
+            access and stay essentials; add People, richer Out events, and
+            scouted deals when you need them.
           </p>
           <ul className="landing-plans mt-10">
             {LANDING_PLANS.map((plan) => (
@@ -272,18 +310,26 @@ export default function HomePage() {
 
       <section className="border-t border-border px-5 py-16 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-6xl">
-          <p className="type-label text-text-muted">Five-minute demo</p>
+          <p className="type-label text-text-muted">Sales walkthrough</p>
           <h2 className="mt-2 max-w-xl type-section">
-            Open Maya&apos;s stay. Copy the Wi‑Fi. See tonight&apos;s dinner on the map.
+            Booking → welcome email → desk check-in → PIN unlock → House, Out, People.
           </h2>
           <p className="mt-3 max-w-lg type-body text-text-secondary">
-            That is the product pitch. Everything else — marketplace, analytics,
-            AI — can wait until a hostel is already using the welcome pack.
+            The live demo walks that path in the real app. Start with the welcome
+            pack and desk; marketplace and AI can wait until a hostel is already
+            using it.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              href="/guest/access"
+              href="/demo"
               className="bg-accent-primary px-5 py-3.5 font-semibold text-text-on-accent transition-colors hover:bg-accent-primary-hover"
+              style={{ borderRadius: "var(--radius-control)" }}
+            >
+              Watch the sales demo
+            </Link>
+            <Link
+              href="/guest/access"
+              className="border border-border-strong bg-surface-elevated px-5 py-3.5 font-medium text-text-primary transition-colors hover:border-accent-primary"
               style={{ borderRadius: "var(--radius-control)" }}
             >
               Open the guest demo
@@ -301,9 +347,7 @@ export default function HomePage() {
 
       <footer className="border-t border-border px-5 py-8 sm:px-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-          <p className="font-[family-name:var(--font-syne)] text-sm font-bold tracking-[0.14em] uppercase text-text-muted">
-            HostelHub
-          </p>
+          <BrandMark label="HostelHub" />
           <p className="type-caption">
             Demo build · sample data only · not production security
           </p>

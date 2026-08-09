@@ -2,8 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getTravellerById } from "@/data/demo/seed";
-import { getLiveStay, stayBalanceDue } from "@/data/demo/stay-store";
+import { getStay, getTraveller, stayBalanceDue } from "@/data/stays";
 import { getGuestStayId } from "@/lib/guest-actions";
 import {
   createStayPaymentLaunch,
@@ -40,13 +39,13 @@ export async function startGuestStayPayment(
     return { error: "That payment isn’t for your current stay." };
   }
 
-  const stay = getLiveStay(sessionStayId);
+  const stay = await getStay(sessionStayId);
   if (!stay) return { error: "Stay not found." };
   if (stay.status !== "checked-in") {
     return { error: "Only checked-in stays can pay online." };
   }
 
-  const traveller = getTravellerById(stay.travellerId);
+  const traveller = await getTraveller(stay.travellerId);
   const launch = await createStayPaymentLaunch(stay, traveller?.firstName);
   if ("error" in launch) return { error: launch.error };
 
@@ -64,13 +63,13 @@ export async function confirmDemoStayPayment(
     return { error: "Your stay session expired. Unlock again." };
   }
 
-  const stay = getLiveStay(stayId);
+  const stay = await getStay(stayId);
   if (!stay) return { error: "Stay not found." };
   if (stayBalanceDue(stay) <= 0) {
     redirect("/guest?pay=already");
   }
 
-  const ok = markStayPaidFromPayment(stayId);
+  const ok = await markStayPaidFromPayment(stayId);
   if (!ok) return { error: "Couldn’t update your balance." };
 
   revalidatePayPaths(stayId);
@@ -101,7 +100,7 @@ export async function finalizeStripeCheckout(
     return { error: "This payment doesn’t match your unlocked stay." };
   }
 
-  markStayPaidFromPayment(stayId);
+  await markStayPaidFromPayment(stayId);
   revalidatePayPaths(stayId);
   return { stayId };
 }

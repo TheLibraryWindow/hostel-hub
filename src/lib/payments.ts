@@ -5,10 +5,10 @@
 
 import Stripe from "stripe";
 import {
-  getLiveStay,
+  getStay,
   stayBalanceDue,
   updateStayFolio,
-} from "@/data/demo/stay-store";
+} from "@/data/stays";
 import type { Stay } from "@/lib/types";
 
 export function appBaseUrl(): string {
@@ -38,13 +38,13 @@ export type PaymentLaunch = {
 };
 
 /** Mark stay folio fully paid (webhook + demo confirm + Checkout success). */
-export function markStayPaidFromPayment(stayId: string): boolean {
-  const stay = getLiveStay(stayId);
+export async function markStayPaidFromPayment(stayId: string): Promise<boolean> {
+  const stay = await getStay(stayId);
   if (!stay) return false;
   const total = stay.totalCharge ?? 0;
   const due = stayBalanceDue(stay);
   if (due <= 0 && stay.paymentStatus === "paid") return true;
-  updateStayFolio(stayId, {
+  await updateStayFolio(stayId, {
     totalCharge: total > 0 ? total : stay.paidAmount ?? 0,
     markPaid: true,
     folioNote: stay.folioNote

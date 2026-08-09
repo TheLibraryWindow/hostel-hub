@@ -20,7 +20,11 @@ export default async function GuestTripPage({
   const { hostel, reservation, stay } = bundle;
 
   return (
-    <GuestPageShell showNav={false} hostelId={hostel.id}>
+    <GuestPageShell
+      showNav={false}
+      hostelId={hostel.id}
+      hostelName={hostel.name}
+    >
       <PreArrivalTrip
         hostel={hostel}
         reservation={reservation}

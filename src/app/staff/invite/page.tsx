@@ -12,7 +12,7 @@ import {
   rooms as allRooms,
 } from "@/data/demo/seed";
 import { getStaffHostel } from "@/data/demo/staff-store";
-import { listLiveStaysForHostel } from "@/data/demo/stay-store";
+import { listStaysForHostel } from "@/data/stays";
 import { hasHouseFloorModules, resolveHouseOpsModules } from "@/lib/house-ops-modules";
 import { getStaffSession } from "@/lib/staff-actions";
 import { hasStaffCapability, staffHomePath } from "@/lib/staff-roles";
@@ -35,8 +35,9 @@ export default async function StaffInvitePage() {
 
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostel.id);
   const roomById = new Map(hostelRooms.map((r) => [r.id, r]));
+  const hostelStays = await listStaysForHostel(hostel.id);
   const activeBedIds = new Set(
-    listLiveStaysForHostel(hostel.id)
+    hostelStays
       .filter(
         (s) =>
           s.status !== "checked-out" && new Date(s.accessExpiresAt) > new Date(),

@@ -7,7 +7,7 @@ import {
   findReservationByTripToken,
 } from "@/data/demo/reservation-store";
 import { getLiveHostel } from "@/data/demo/staff-store";
-import { getLiveStay, revokeStay } from "@/data/demo/stay-store";
+import { getStay, revokeStay } from "@/data/stays";
 import { formatStayDate } from "@/lib/guest";
 import {
   guestTripPath,
@@ -116,9 +116,9 @@ export async function resetSalesDemoBookings(): Promise<{
   );
   // Live path already checked-out stays in the same write; PG still needs revoke.
   for (const stayId of stayIds) {
-    const stay = getLiveStay(stayId);
+    const stay = await getStay(stayId);
     if (stay && stay.status !== "checked-out") {
-      revokeStay(stayId);
+      await revokeStay(stayId);
     }
   }
   return { cleared };
@@ -129,6 +129,6 @@ export async function getSalesTripBundle(token: string) {
   if (!reservation || reservation.status === "cancelled") return null;
   const hostel = getLiveHostel(reservation.hostelId);
   if (!hostel) return null;
-  const stay = reservation.stayId ? getLiveStay(reservation.stayId) : null;
+  const stay = reservation.stayId ? await getStay(reservation.stayId) : null;
   return { reservation, hostel, stay };
 }

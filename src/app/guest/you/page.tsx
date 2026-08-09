@@ -27,7 +27,11 @@ export default async function GuestYouPage() {
 
   if (!isStayUnlocked(bundle.stay)) {
     return (
-      <GuestPageShell hostelId={hostelLive.id} showNav>
+      <GuestPageShell
+        hostelId={hostelLive.id}
+        hostelName={hostelLive.name}
+        showNav
+      >
         <GuestChapterLocked chapter="You" />
         <div className="mt-8">
           <ClearStayForm stayId={bundle.stay.id} />
@@ -46,7 +50,12 @@ export default async function GuestYouPage() {
     .filter((row): row is NonNullable<typeof row> => row !== null);
 
   return (
-    <GuestPageShell hostelId={hostel.id} stayId={stay.id} chapter="you">
+    <GuestPageShell
+      hostelId={hostel.id}
+      hostelName={hostel.name}
+      stayId={stay.id}
+      chapter="you"
+    >
       <div data-tour="guest-you">
         <TravellerProfile
           traveller={traveller}

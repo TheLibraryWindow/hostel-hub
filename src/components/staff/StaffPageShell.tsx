@@ -67,10 +67,10 @@ export function StaffPageShell({
       {showNav ? (
         <header className="staff-ops__top">
           <div className="staff-ops__top-inner">
-            <div className="staff-ops__brand">
+            <Link href="/" className="staff-ops__brand" aria-label="HostelHub home">
               <span className="staff-ops__mark" aria-hidden />
               <div>
-                <p className="staff-ops__product">Staff desk</p>
+                <p className="staff-ops__product">HostelHub</p>
                 {hostelName ? (
                   <p className="staff-ops__hostel">{hostelName}</p>
                 ) : null}
@@ -78,7 +78,7 @@ export function StaffPageShell({
                   Signed in as {staffRoleLabel(staffRole)}
                 </p>
               </div>
-            </div>
+            </Link>
             <nav className="staff-ops__nav" aria-label="Staff sections">
               {deskNav.length > 0 ? (
                 <div className="staff-ops__nav-group" aria-label="Staff desk">
@@ -120,7 +120,18 @@ export function StaffPageShell({
             </div>
           </div>
         </header>
-      ) : null}
+      ) : (
+        <header className="staff-ops__top">
+          <div className="staff-ops__top-inner">
+            <Link href="/" className="staff-ops__brand" aria-label="HostelHub home">
+              <span className="staff-ops__mark" aria-hidden />
+              <div>
+                <p className="staff-ops__product">HostelHub</p>
+              </div>
+            </Link>
+          </div>
+        </header>
+      )}
       <div className={`staff-ops__body${showNav ? " pb-staff-nav" : ""}`}>
         {children}
       </div>

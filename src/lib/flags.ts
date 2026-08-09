@@ -25,3 +25,8 @@ export function isPostgresTenancyEnabled(): boolean {
 export function usePostgresArrivals(): boolean {
   return isPostgresTenancyEnabled() && !preferLiveArrivals();
 }
+
+/** Stay / PIN / traveller CRM — Postgres when DATABASE_URL is set. */
+export function usePostgresStays(): boolean {
+  return isPostgresTenancyEnabled();
+}

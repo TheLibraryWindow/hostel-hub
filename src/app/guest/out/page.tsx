@@ -39,7 +39,7 @@ export default async function GuestOutPage({
 
   if (!isStayUnlocked(bundle.stay)) {
     return (
-      <GuestPageShell hostelId={hostel.id} showNav>
+      <GuestPageShell hostelId={hostel.id} hostelName={hostel.name} showNav>
         <GuestChapterLocked chapter="Out" />
       </GuestPageShell>
     );
@@ -70,6 +70,7 @@ export default async function GuestOutPage({
     <GuestPageShell
       layout="map"
       hostelId={hostel.id}
+      hostelName={hostel.name}
       stayId={stayId}
       chapter="out"
     >

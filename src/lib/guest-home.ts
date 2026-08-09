@@ -3,9 +3,10 @@
  * Kept separate from `@/lib/guest` (pure formatting helpers) so client
  * components can import that module without pulling in `node:fs`.
  */
-import { getStayBundle, recommendations } from "@/data/demo/seed";
+import { recommendations } from "@/data/demo/seed";
 import { listEventsForHostel } from "@/data/demo/event-store";
 import { getLiveAnnouncements, getLiveHostel } from "@/data/demo/staff-store";
+import { getStayBundle } from "@/data/stays";
 import { greetingForHour, nightsRemaining } from "@/lib/guest";
 import type { GuestHomeModel, WeatherSnapshot } from "@/lib/types";
 
@@ -18,8 +19,8 @@ export function demoWeather(): WeatherSnapshot {
   };
 }
 
-export function buildGuestHome(stayId: string): GuestHomeModel | null {
-  const bundle = getStayBundle(stayId);
+export async function buildGuestHome(stayId: string): Promise<GuestHomeModel | null> {
+  const bundle = await getStayBundle(stayId);
   if (!bundle) return null;
 
   const { stay, traveller, room, bed } = bundle;

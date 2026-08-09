@@ -25,7 +25,7 @@ export default async function GuestPaySuccessPage({
   const result = await finalizeStripeCheckout(sessionId.trim());
   if (result.error) {
     return (
-      <GuestPageShell showNav={false}>
+      <GuestPageShell showNav={false} brandedAsHostel={false}>
         <div className="guest-pay animate-fade-rise pt-2 max-w-md mx-auto">
           <p className="type-label text-accent-primary">Payment</p>
           <h1 className="mt-3 type-page">Couldn’t confirm yet</h1>

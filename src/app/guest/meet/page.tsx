@@ -23,7 +23,11 @@ export default async function GuestMeetPage() {
   const hostelLive = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
   if (!isStayUnlocked(bundle.stay)) {
     return (
-      <GuestPageShell hostelId={hostelLive.id} showNav>
+      <GuestPageShell
+        hostelId={hostelLive.id}
+        hostelName={hostelLive.name}
+        showNav
+      >
         <GuestChapterLocked chapter="People" />
       </GuestPageShell>
     );
@@ -46,7 +50,12 @@ export default async function GuestMeetPage() {
   });
 
   return (
-    <GuestPageShell hostelId={hostel.id} stayId={stay.id} chapter="people">
+    <GuestPageShell
+      hostelId={hostel.id}
+      hostelName={hostel.name}
+      stayId={stay.id}
+      chapter="people"
+    >
       <div className="guest-meet" data-tour="guest-meet">
         <MeetFeedClient
           hostelName={hostel.name}

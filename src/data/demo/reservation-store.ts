@@ -1,9 +1,9 @@
 /**
  * Dual-run reservation facade:
- * - DATABASE_URL set → Postgres Arrivals + inventory
+ * - DATABASE_URL set (and ARRIVALS_STORE ≠ live) → Postgres Arrivals + inventory
  * - otherwise → live-db (JSON) path
  *
- * Guest stays / PINs always create via live-db createStay when assigning.
+ * Guest stays / PINs always go through the stays facade (Postgres when DATABASE_URL set).
  */
 import {
   assignReservationBedLive,
@@ -34,8 +34,7 @@ import {
   markReservationCheckedInByStayPg,
 } from "@/data/pg/reservation-store";
 import { getInventoryPg } from "@/data/pg/inventory";
-import { listLiveStaysForHostel } from "@/data/demo/stay-store";
-import { getLiveStay } from "@/data/demo/stay-store";
+import { getStay, listStaysForHostel } from "@/data/stays";
 import { usePostgresArrivals } from "@/lib/flags";
 import { SALES_DEMO_EXTERNAL_PREFIX } from "@/lib/sales-demo";
 import type {
@@ -50,10 +49,11 @@ function usePgArrivals(): boolean {
   return usePostgresArrivals();
 }
 
-function occupiedBedIdsForHostel(hostelId: string): Set<string> {
+async function occupiedBedIdsForHostel(hostelId: string): Promise<Set<string>> {
   const now = new Date();
+  const stays = await listStaysForHostel(hostelId);
   return new Set(
-    listLiveStaysForHostel(hostelId)
+    stays
       .filter(
         (s) =>
           s.status !== "checked-out" && new Date(s.accessExpiresAt) > now,
@@ -87,11 +87,13 @@ export async function countArrivalsReadyToCheckIn(
   hostelId: string,
 ): Promise<number> {
   const list = await listReservationsForHostel(hostelId);
-  return list.filter((r) => {
-    if (r.status !== "assigned" || !r.stayId) return false;
-    const stay = getLiveStay(r.stayId);
-    return stay?.status === "upcoming";
-  }).length;
+  let count = 0;
+  for (const r of list) {
+    if (r.status !== "assigned" || !r.stayId) continue;
+    const stay = await getStay(r.stayId);
+    if (stay?.status === "upcoming") count += 1;
+  }
+  return count;
 }
 
 export async function createReservation(input: {
@@ -217,7 +219,7 @@ export async function assignReservationBed(
     return assignReservationBedPg(
       reservationId,
       bedId,
-      occupiedBedIdsForHostel(reservation.hostelId),
+      await occupiedBedIdsForHostel(reservation.hostelId),
     );
   }
   return assignReservationBedLive(reservationId, bedId);
@@ -250,7 +252,7 @@ export async function listFreeBedsForHostel(hostelId: string): Promise<
   }[]
 > {
   if (usePgArrivals()) {
-    return listFreeBedsPg(hostelId, occupiedBedIdsForHostel(hostelId));
+    return listFreeBedsPg(hostelId, await occupiedBedIdsForHostel(hostelId));
   }
   return listFreeBedsLive(hostelId);
 }

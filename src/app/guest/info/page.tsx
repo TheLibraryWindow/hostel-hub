@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import { GuestChapterLocked } from "@/components/guest/GuestChapterLocked";
 import { GuestInfoExperience } from "@/components/guest/GuestInfoExperience";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
-import { getStayBundle } from "@/data/demo/seed";
 import {
   getLiveHostel,
   getLiveHouseInfoCards,
 } from "@/data/demo/staff-store";
-import { isStayUnlocked } from "@/data/demo/stay-store";
+import { getStayBundle, isStayUnlocked } from "@/data/stays";
 import { getGuestStayId } from "@/lib/guest-actions";
 import { redirect } from "next/navigation";
 
@@ -32,14 +31,14 @@ export default async function GuestInfoPage({
   const stayId = await getGuestStayId();
   if (!stayId) redirect("/guest/access");
 
-  const bundle = getStayBundle(stayId);
+  const bundle = await getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
   const hostel = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
 
   if (!isStayUnlocked(bundle.stay)) {
     return (
-      <GuestPageShell hostelId={hostel.id} showNav>
+      <GuestPageShell hostelId={hostel.id} hostelName={hostel.name} showNav>
         <GuestChapterLocked chapter="Info" />
       </GuestPageShell>
     );
@@ -49,7 +48,12 @@ export default async function GuestInfoPage({
   const cards = getLiveHouseInfoCards(hostel.id);
 
   return (
-    <GuestPageShell hostelId={hostel.id} stayId={stayId} chapter="info">
+    <GuestPageShell
+      hostelId={hostel.id}
+      hostelName={hostel.name}
+      stayId={stayId}
+      chapter="info"
+    >
       <GuestInfoExperience
         stayId={stayId}
         hostelName={hostel.name}

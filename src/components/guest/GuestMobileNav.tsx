@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/BrandMark";
+import { useHostelDisplayName } from "@/components/guest/GuestAppearanceProvider";
+import { DEFAULT_DISPLAY_NAME } from "@/data/demo/guest-appearance";
 
 const items = [
   {
@@ -116,8 +119,15 @@ function NavIcon({ chapter }: { chapter: Chapter }) {
 }
 
 /** Bottom dock on phone / phone-preview; side rail on wide desktop. */
-export function GuestMobileNav() {
+export function GuestMobileNav({
+  hostelId,
+  fallbackName = DEFAULT_DISPLAY_NAME,
+}: {
+  hostelId: string;
+  fallbackName?: string;
+}) {
   const pathname = usePathname();
+  const hostelName = useHostelDisplayName(hostelId, fallbackName);
 
   const links = items.map((item) => {
     const active = item.match(pathname);
@@ -144,7 +154,12 @@ export function GuestMobileNav() {
         aria-label="Guest chapters"
         className="guest-nav guest-nav--rail"
       >
-        <p className="guest-nav__brand">HostelHub</p>
+        <BrandMark
+          label={hostelName}
+          href="/guest"
+          homeLabel={`${hostelName} home`}
+          className="guest-nav__brand hh-brand--rail"
+        />
         <ul className="guest-nav__list">{links}</ul>
       </nav>
       <nav

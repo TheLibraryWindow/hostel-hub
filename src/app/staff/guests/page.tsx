@@ -8,16 +8,16 @@ import {
 import { StaffPageShell } from "@/components/staff/StaffPageShell";
 import {
   beds as allBeds,
-  getTravellerById,
   rooms as allRooms,
 } from "@/data/demo/seed";
 import { getStaffHostel } from "@/data/demo/staff-store";
 import {
   derivePaymentStatus,
-  getActiveStaysLive,
+  getActiveStays,
+  getTraveller,
   listPastStaysForTraveller,
   stayBalanceDue,
-} from "@/data/demo/stay-store";
+} from "@/data/stays";
 import { hasHouseFloorModules, resolveHouseOpsModules } from "@/lib/house-ops-modules";
 import { getStaffSession } from "@/lib/staff-actions";
 import { hasStaffCapability, staffHomePath } from "@/lib/staff-roles";
@@ -42,11 +42,13 @@ export default async function StaffGuestsPage() {
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const hostelBeds = allBeds.filter((b) => roomIds.has(b.roomId));
 
-  const guests = getActiveStaysLive(hostel.id).flatMap((stay): StaffGuestRow[] => {
-    const traveller = getTravellerById(stay.travellerId);
+  const activeStays = await getActiveStays(hostel.id);
+  const guests: StaffGuestRow[] = [];
+  for (const stay of activeStays) {
+    const traveller = await getTraveller(stay.travellerId);
     const room = hostelRooms.find((r) => r.id === stay.roomId);
     const bed = hostelBeds.find((b) => b.id === stay.bedId);
-    if (!traveller || !room || !bed) return [];
+    if (!traveller || !room || !bed) continue;
     const totalCharge = stay.totalCharge ?? 0;
     const paidAmount = stay.paidAmount ?? 0;
     const paymentStatus = derivePaymentStatus(
@@ -54,45 +56,47 @@ export default async function StaffGuestsPage() {
       paidAmount,
       stay.paymentStatus,
     );
-    const past = listPastStaysForTraveller(hostel.id, traveller.id, stay.id);
-    return [
-      {
-        stayId: stay.id,
-        travellerId: traveller.id,
-        firstName: traveller.firstName,
-        seedAvatarUrl: traveller.avatarUrl,
-        roomId: room.id,
-        roomName: room.name,
-        bedId: bed.id,
-        bedLabel: bed.label,
-        checkIn: stay.checkIn,
-        checkOut: stay.checkOut,
-        status: stay.status,
-        demoPin: stay.demoPin,
-        deskNotes: traveller.deskNotes,
-        tags: traveller.tags,
-        blacklisted: traveller.blacklisted,
-        blacklistReason: traveller.blacklistReason,
-        totalCharge,
-        paidAmount,
-        balanceDue: stayBalanceDue(stay),
-        paymentStatus,
-        folioNote: stay.folioNote,
-        pastStays: past.map((p) => ({
-          stayId: p.id,
-          checkIn: p.checkIn,
-          checkOut: p.checkOut,
-          balanceDue: stayBalanceDue(p),
-          paymentStatus: derivePaymentStatus(
-            p.totalCharge ?? 0,
-            p.paidAmount ?? 0,
-            p.paymentStatus,
-          ),
-          folioNote: p.folioNote,
-        })),
-      },
-    ];
-  });
+    const past = await listPastStaysForTraveller(
+      hostel.id,
+      traveller.id,
+      stay.id,
+    );
+    guests.push({
+      stayId: stay.id,
+      travellerId: traveller.id,
+      firstName: traveller.firstName,
+      seedAvatarUrl: traveller.avatarUrl,
+      roomId: room.id,
+      roomName: room.name,
+      bedId: bed.id,
+      bedLabel: bed.label,
+      checkIn: stay.checkIn,
+      checkOut: stay.checkOut,
+      status: stay.status,
+      demoPin: stay.demoPin,
+      deskNotes: traveller.deskNotes,
+      tags: traveller.tags,
+      blacklisted: traveller.blacklisted,
+      blacklistReason: traveller.blacklistReason,
+      totalCharge,
+      paidAmount,
+      balanceDue: stayBalanceDue(stay),
+      paymentStatus,
+      folioNote: stay.folioNote,
+      pastStays: past.map((p) => ({
+        stayId: p.id,
+        checkIn: p.checkIn,
+        checkOut: p.checkOut,
+        balanceDue: stayBalanceDue(p),
+        paymentStatus: derivePaymentStatus(
+          p.totalCharge ?? 0,
+          p.paidAmount ?? 0,
+          p.paymentStatus,
+        ),
+        folioNote: p.folioNote,
+      })),
+    });
+  }
 
   const beds: StaffBedInventory[] = hostelBeds.map((bed) => {
     const room = hostelRooms.find((r) => r.id === bed.roomId)!;

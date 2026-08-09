@@ -180,6 +180,89 @@ async function main() {
     }
   }
 
+  // Phase 2 — travellers + stays (guest PIN / folio)
+  const { gardenStays, gardenTravellers } = await import(
+    "@/data/demo/garden-occupancy"
+  );
+
+  for (const traveller of gardenTravellers) {
+    await prisma.traveller.upsert({
+      where: { id: traveller.id },
+      create: {
+        id: traveller.id,
+        firstName: traveller.firstName,
+        languages: traveller.languages,
+        homeCity: traveller.homeCity ?? null,
+        avatarUrl: traveller.avatarUrl ?? null,
+        bio: traveller.bio ?? null,
+        interests: traveller.interests ?? [],
+        deskNotes: traveller.deskNotes ?? null,
+        tags: traveller.tags ?? [],
+        blacklisted: Boolean(traveller.blacklisted),
+        blacklistReason: traveller.blacklistReason ?? null,
+      },
+      update: {
+        firstName: traveller.firstName,
+        languages: traveller.languages,
+        homeCity: traveller.homeCity ?? null,
+        avatarUrl: traveller.avatarUrl ?? null,
+        bio: traveller.bio ?? null,
+        interests: traveller.interests ?? [],
+        deskNotes: traveller.deskNotes ?? null,
+        tags: traveller.tags ?? [],
+        blacklisted: Boolean(traveller.blacklisted),
+        blacklistReason: traveller.blacklistReason ?? null,
+      },
+    });
+  }
+
+  for (const stay of gardenStays) {
+    await prisma.stay.upsert({
+      where: { id: stay.id },
+      create: {
+        id: stay.id,
+        hostelId: stay.hostelId,
+        travellerId: stay.travellerId,
+        roomId: stay.roomId || null,
+        bedId: stay.bedId || null,
+        checkIn: new Date(stay.checkIn),
+        checkOut: new Date(stay.checkOut),
+        status:
+          stay.status === "checked-in"
+            ? "checked_in"
+            : stay.status === "checked-out"
+              ? "checked_out"
+              : "upcoming",
+        hideRoomFromGuest: Boolean(stay.hideRoomFromGuest),
+        demoPin: stay.demoPin,
+        accessExpiresAt: new Date(stay.accessExpiresAt),
+        totalCharge: stay.totalCharge ?? null,
+        paidAmount: stay.paidAmount ?? null,
+        paymentStatus: stay.paymentStatus ?? null,
+        folioNote: stay.folioNote ?? null,
+      },
+      update: {
+        roomId: stay.roomId || null,
+        bedId: stay.bedId || null,
+        checkIn: new Date(stay.checkIn),
+        checkOut: new Date(stay.checkOut),
+        status:
+          stay.status === "checked-in"
+            ? "checked_in"
+            : stay.status === "checked-out"
+              ? "checked_out"
+              : "upcoming",
+        hideRoomFromGuest: Boolean(stay.hideRoomFromGuest),
+        demoPin: stay.demoPin,
+        accessExpiresAt: new Date(stay.accessExpiresAt),
+        totalCharge: stay.totalCharge ?? null,
+        paidAmount: stay.paidAmount ?? null,
+        paymentStatus: stay.paymentStatus ?? null,
+        folioNote: stay.folioNote ?? null,
+      },
+    });
+  }
+
   const roomCount = await prisma.room.count({ where: { hostelId: hostel.id } });
   const bedCount = await prisma.bed.count({
     where: { room: { hostelId: hostel.id } },
@@ -187,6 +270,7 @@ async function main() {
   const resCount = await prisma.reservation.count({
     where: { hostelId: hostel.id },
   });
+  const stayCount = await prisma.stay.count({ where: { hostelId: hostel.id } });
 
   console.log("Seeded Garden hostel + staff memberships:");
   console.log(`  hostel: ${hostel.name} (${hostel.code}) id=${hostel.id}`);
@@ -194,7 +278,7 @@ async function main() {
   console.log(`  reception: ${receptionEmail} / ${ownerPassword}`);
   console.log(`  housekeeping: ${hkEmail} / ${ownerPassword}`);
   console.log(
-    `  inventory: ${roomCount} rooms · ${bedCount} beds · ${resCount} reservations`,
+    `  inventory: ${roomCount} rooms · ${bedCount} beds · ${resCount} reservations · ${stayCount} stays`,
   );
 }
 

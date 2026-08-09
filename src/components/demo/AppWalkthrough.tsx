@@ -20,16 +20,25 @@ export function AppWalkthrough() {
   useEffect(() => {
     let cancelled = false;
     start(async () => {
-      clearWalkthroughClient();
-      const result = await startWalkthrough();
-      if (cancelled) return;
-      if (result.error || !result.state) {
-        setError(result.error ?? "Couldn’t start the walkthrough.");
-        return;
+      try {
+        clearWalkthroughClient();
+        const result = await startWalkthrough();
+        if (cancelled) return;
+        if (result.error || !result.state) {
+          setError(result.error ?? "Couldn’t start the walkthrough.");
+          return;
+        }
+        saveWalkthroughState(result.state);
+        router.replace(WALKTHROUGH_STEPS[0].path(result.state));
+        router.refresh();
+      } catch (err) {
+        if (cancelled) return;
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : "Couldn’t start the walkthrough.";
+        setError(message);
       }
-      saveWalkthroughState(result.state);
-      router.replace(WALKTHROUGH_STEPS[0].path(result.state));
-      router.refresh();
     });
     return () => {
       cancelled = true;

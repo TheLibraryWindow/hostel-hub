@@ -1,10 +1,18 @@
 /**
  * Live-db reservation implementation (USE_LIVE_DB / no DATABASE_URL fallback).
+ * Stay create / check-in go through the dual-run stays facade so PINs land in
+ * Postgres when DATABASE_URL is set.
  */
 import { getState, updateState } from "@/data/persist/live-db";
 import { buildMockBookingFixtures } from "@/data/demo/reservation-fixtures";
-import { createStay, getLiveStay, checkInStay } from "@/data/demo/stay-store";
+import {
+  checkInStay,
+  createStay,
+  getStay,
+  listStaysForHostel,
+} from "@/data/stays";
 import { beds as allBeds, rooms as allRooms } from "@/data/demo/seed";
+import { folioTotalCharge } from "@/lib/reservation-folio";
 import type {
   Reservation,
   ReservationSource,
@@ -221,10 +229,10 @@ export function cancelSalesDemoReservationsLive(
   });
 }
 
-export function assignReservationBedLive(
+export async function assignReservationBedLive(
   reservationId: string,
   bedId: string,
-): { reservation: Reservation; pin: string } | null {
+): Promise<{ reservation: Reservation; pin: string } | null> {
   const reservation = getReservationLive(reservationId);
   if (!reservation || reservation.status === "cancelled") return null;
   if (reservation.status === "checked_in") return null;
@@ -238,16 +246,17 @@ export function assignReservationBedLive(
     : null;
   if (!bed || !room) return null;
 
-  const occupied = Object.values(getState().stays).some(
+  const now = new Date();
+  const hostelStays = await listStaysForHostel(reservation.hostelId);
+  const occupied = hostelStays.some(
     (s) =>
-      s.hostelId === reservation.hostelId &&
       s.bedId === bedId &&
       s.status !== "checked-out" &&
-      new Date(s.accessExpiresAt) > new Date(),
+      new Date(s.accessExpiresAt) > now,
   );
   if (occupied) return null;
 
-  const { stay } = createStay({
+  const { stay } = await createStay({
     hostelId: reservation.hostelId,
     firstName: reservation.guestName,
     roomId: room.id,
@@ -256,11 +265,10 @@ export function assignReservationBedLive(
     checkOut: reservation.departureAt,
     status: "upcoming",
     deferPin: true,
-    totalCharge:
-      reservation.expectedBalance !== undefined ||
-      reservation.amountPaid !== undefined
-        ? (reservation.amountPaid ?? 0) + (reservation.expectedBalance ?? 0)
-        : undefined,
+    totalCharge: folioTotalCharge({
+      expectedBalance: reservation.expectedBalance,
+      amountPaid: reservation.amountPaid,
+    }),
     paidAmount: reservation.amountPaid,
   });
 
@@ -288,13 +296,13 @@ export function assignReservationBedLive(
   return { reservation: updated, pin: "" };
 }
 
-export function checkInReservationLive(
+export async function checkInReservationLive(
   reservationId: string,
-): { reservation: Reservation; pin: string } | null {
+): Promise<{ reservation: Reservation; pin: string } | null> {
   const reservation = getReservationLive(reservationId);
   if (!reservation?.stayId || reservation.status === "cancelled") return null;
 
-  const stay = checkInStay(reservation.stayId);
+  const stay = await checkInStay(reservation.stayId);
   if (!stay) return null;
 
   const updated = updateState((state) => {
@@ -334,21 +342,21 @@ export function markReservationCheckedInByStayLive(stayId: string): void {
   });
 }
 
-export function listFreeBedsLive(hostelId: string): {
+export async function listFreeBedsLive(hostelId: string): Promise<{
   bedId: string;
   label: string;
   roomId: string;
   roomName: string;
   roomType: import("@/lib/types").Room["type"];
-}[] {
+}[]> {
   const now = new Date();
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostelId);
   const roomById = new Map(hostelRooms.map((r) => [r.id, r]));
+  const hostelStays = await listStaysForHostel(hostelId);
   const occupied = new Set(
-    Object.values(getState().stays)
+    hostelStays
       .filter(
         (s) =>
-          s.hostelId === hostelId &&
           s.status !== "checked-out" &&
           new Date(s.accessExpiresAt) > now,
       )

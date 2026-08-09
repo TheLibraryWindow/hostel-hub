@@ -1,5 +1,5 @@
 // Phase 0 — Auth.js + multi-tenant hostels + staff memberships.
-// Reservation / inventory / payments land in later phases.
+// Phase 1 — Reservation / inventory · Phase 2 — Stay / Traveller / folio.
 
 generator client {
   provider = "prisma-client-js"
@@ -97,6 +97,7 @@ model Hostel {
   memberships      StaffMembership[]
   rooms            Room[]
   reservations     Reservation[]
+  stays            Stay[]
 }
 
 model StaffMembership {
@@ -171,7 +172,7 @@ model Reservation {
   status        ReservationStatus @default(expected)
   roomId        String?
   bedId         String?
-  /// Live-db stay id after assign (Phase 1 dual-run — no Prisma Stay yet)
+  /// Stay id after assign (Postgres Stay when DATABASE_URL set; else live-db)
   stayId        String?
   notes         String?
   isSimulation  Boolean           @default(false)
@@ -187,4 +188,56 @@ model Reservation {
   @@unique([hostelId, externalId])
   @@index([hostelId, status])
   @@index([stayId])
+}
+
+// ─── Phase 2 — Stays + Travellers ────────────────────────────────
+
+enum StayStatus {
+  upcoming
+  checked_in
+  checked_out
+}
+
+model Traveller {
+  id              String   @id
+  firstName       String
+  languages       String[]
+  homeCity        String?
+  avatarUrl       String?
+  bio             String?  @db.Text
+  interests       Json?
+  deskNotes       String?  @db.Text
+  tags            Json?
+  blacklisted     Boolean  @default(false)
+  blacklistReason String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  stays           Stay[]
+}
+
+model Stay {
+  id                String     @id
+  hostelId          String
+  travellerId       String
+  roomId            String?
+  bedId             String?
+  checkIn           DateTime
+  checkOut          DateTime
+  status            StayStatus @default(upcoming)
+  hideRoomFromGuest Boolean    @default(false)
+  demoPin           String     @default("")
+  accessExpiresAt   DateTime
+  totalCharge       Float?
+  paidAmount        Float?
+  /// unpaid | partial | paid | comped
+  paymentStatus     String?
+  folioNote         String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  hostel            Hostel     @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  traveller         Traveller  @relation(fields: [travellerId], references: [id], onDelete: Cascade)
+
+  @@index([hostelId, demoPin])
+  @@index([hostelId, status])
+  @@index([travellerId])
 }

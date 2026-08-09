@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     ) {
       const stayId = stayIdFromSession(session);
       if (stayId) {
-        markStayPaidFromPayment(stayId);
+        await markStayPaidFromPayment(stayId);
         revalidatePath("/guest");
         revalidatePath("/staff/guests");
         revalidatePath("/staff");

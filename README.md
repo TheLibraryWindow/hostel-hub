@@ -13,9 +13,7 @@ Digital operating system for independent hostels, and a personal travel companio
 
 ## Phase 0 — Postgres tenancy (dual-run)
 
-Guest PIN desk and House ops still use the JSON live-db (`USE_LIVE_DB=true` by default).
-
-Staff **accounts** live in Postgres (Neon or local):
+House ops (faults, bed turns, L&F, meet/events) still use the JSON live-db (`USE_LIVE_DB=true` by default). Staff **accounts**, inventory, stays, and PINs use Postgres when `DATABASE_URL` is set.
 
 1. Copy [`.env.example`](.env.example) → `.env`
 2. Set `DATABASE_URL` (Neon `sslmode=require`, or local e.g. `postgresql://postgres:postgres@localhost:5432/hostel_hub?sslmode=disable`) and `AUTH_SECRET`
@@ -26,7 +24,11 @@ PIN demo desk remains at [/staff/access](http://localhost:3000/staff/access) (ho
 
 ## Phase 1 — Inventory + Arrivals on Postgres
 
-When `DATABASE_URL` is set, **Arrivals** bookings and room/bed inventory use Postgres. Guest stays and PINs still create in live-db after bed assign (`USE_LIVE_DB=true`). Without `DATABASE_URL`, Arrivals falls back to the JSON store.
+When `DATABASE_URL` is set, **Arrivals** bookings and room/bed inventory use Postgres (set `ARRIVALS_STORE=live` to keep Arrivals on JSON for fast local demos). Without `DATABASE_URL`, Arrivals falls back to the JSON store.
+
+## Phase 2 — Stays + Travellers + folio
+
+When `DATABASE_URL` is set, guest **stays**, PIN unlock, traveller CRM, and folio/pay use Postgres (via the stays facade). Assign bed → check-in still issues a PIN; Garden demo reset reseeds both live-db and Postgres stays. House ops / meet / events remain on live-db for now.
 
 ## Sales demo (walkthrough)
 

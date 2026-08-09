@@ -68,11 +68,11 @@ export default async function StaffHousePage() {
 
   const handoverNotes = showHandover ? listHandoverNotes(hostel.id) : [];
   const tickets = showFaults ? listFaultTickets(hostel.id) : [];
-  const turns = showTurns ? listBedTurns(hostel.id) : [];
+  const turns = showTurns ? await listBedTurns(hostel.id) : [];
   const lostFound = showLostFound ? listLostFoundItems(hostel.id) : [];
   const requests = showRequests ? listGuestRequests(hostel.id) : [];
   const incidents = showIncidents ? listIncidentReports(hostel.id) : [];
-  const closeDraft = showDailyClose ? buildDailyCloseDraft(hostel.id) : null;
+  const closeDraft = showDailyClose ? await buildDailyCloseDraft(hostel.id) : null;
   const closeSnapshots = showDailyClose
     ? listDailyCloseSnapshots(hostel.id)
     : [];

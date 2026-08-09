@@ -4,9 +4,13 @@ import {
   type Reservation as PgReservation,
 } from "@prisma/client";
 import { buildMockBookingFixtures } from "@/data/demo/reservation-fixtures";
-import { createStay, checkInStay } from "@/data/demo/stay-store";
+import { checkInStay, createStay } from "@/data/stays";
 import { listFreeBedsPg } from "@/data/pg/inventory";
 import { prisma } from "@/lib/db";
+import {
+  folioTotalCharge,
+  parseFolioFromNotes,
+} from "@/lib/reservation-folio";
 import type {
   Reservation,
   ReservationSource,
@@ -14,6 +18,7 @@ import type {
 } from "@/lib/types";
 
 function toDomain(row: PgReservation): Reservation {
+  const folio = parseFolioFromNotes(row.notes);
   return {
     id: row.id,
     hostelId: row.hostelId,
@@ -34,6 +39,8 @@ function toDomain(row: PgReservation): Reservation {
     isSimulation: row.isSimulation || undefined,
     tripToken: row.tripToken ?? undefined,
     guestEmail: row.guestEmail ?? undefined,
+    expectedBalance: folio.expectedBalance,
+    amountPaid: folio.amountPaid,
   };
 }
 
@@ -185,7 +192,7 @@ export async function assignReservationBedPg(
   });
   if (!bed || bed.room.hostelId !== reservation.hostelId) return null;
 
-  const { stay } = createStay({
+  const { stay } = await createStay({
     hostelId: reservation.hostelId,
     firstName: reservation.guestName,
     roomId: bed.roomId,
@@ -194,6 +201,11 @@ export async function assignReservationBedPg(
     checkOut: reservation.departureAt,
     status: "upcoming",
     deferPin: true,
+    totalCharge: folioTotalCharge({
+      expectedBalance: reservation.expectedBalance,
+      amountPaid: reservation.amountPaid,
+    }),
+    paidAmount: reservation.amountPaid,
   });
 
   const row = await prisma.reservation.update({
@@ -215,7 +227,7 @@ export async function checkInReservationPg(
   const reservation = await getReservationPg(reservationId);
   if (!reservation?.stayId || reservation.status === "cancelled") return null;
 
-  const stay = checkInStay(reservation.stayId);
+  const stay = await checkInStay(reservation.stayId);
   if (!stay) return null;
 
   const row = await prisma.reservation.update({

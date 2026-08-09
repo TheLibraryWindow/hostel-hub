@@ -1,7 +1,7 @@
 "use server";
 
 import { createMeetPost } from "@/data/demo/meet-store";
-import { getStayBundle } from "@/data/demo/seed";
+import { getStayBundle } from "@/data/stays";
 import { getGuestStayId } from "@/lib/guest-actions";
 import type { MeetPostKind } from "@/lib/types";
 import { revalidatePath } from "next/cache";
@@ -22,7 +22,7 @@ export async function composeMeetPost(
     return { error: "Your stay session expired. Sign in again to post." };
   }
 
-  const bundle = getStayBundle(stayId);
+  const bundle = await getStayBundle(stayId);
   if (!bundle) {
     return { error: "We couldn’t find your active stay." };
   }

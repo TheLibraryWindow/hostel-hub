@@ -9,7 +9,6 @@ import {
   type ArrivalsReadyRow,
 } from "@/components/staff/StaffArrivalsBoard";
 import { StaffPageShell } from "@/components/staff/StaffPageShell";
-import { getTravellerById } from "@/data/demo/seed";
 import {
   getHostelInventory,
   listFreeBedsForHostel,
@@ -18,11 +17,12 @@ import {
 } from "@/data/demo/reservation-store";
 import { getStaffHostel } from "@/data/demo/staff-store";
 import {
-  getLiveStay,
-  getPendingStaysLive,
   findTravellersByName,
+  getPendingStays,
+  getStay,
+  getTraveller,
   listPastStaysForTraveller,
-} from "@/data/demo/stay-store";
+} from "@/data/stays";
 import { formatStayDate, isSameLocalDay } from "@/lib/guest";
 import { hasHouseFloorModules, resolveHouseOpsModules } from "@/lib/house-ops-modules";
 import { usePostgresArrivals } from "@/lib/flags";
@@ -53,49 +53,47 @@ export default async function StaffArrivalsPage() {
   const freeBeds = await listFreeBedsForHostel(hostel.id);
 
   const reservations = await listReservationsForHostel(hostel.id);
-  const needsBed: ArrivalsNeedsBedRow[] = reservations
-    .filter((r) => r.status === "expected")
-    .map((r) => {
-      const matches = findTravellersByName(hostel.id, r.guestName);
-      const watch = matches.find((t) => t.blacklisted);
-      const known = matches[0];
-      const pastCount = known
-        ? listPastStaysForTraveller(hostel.id, known.id).length
-        : 0;
-      return {
-        id: r.id,
-        guestName: r.guestName,
-        guestCount: r.guestCount,
-        roomTypeLabel: r.roomTypeLabel,
-        sourceLabel: reservationSourceLabel(r.source),
-        externalId: r.externalId,
-        arrivalLabel: formatStayDate(r.arrivalAt),
-        departureLabel: formatStayDate(r.departureAt),
-        notes: r.notes,
-        isSimulation: r.isSimulation,
-        watchlistReason: watch?.blacklistReason ?? (watch ? "Watchlist" : undefined),
-        pastStayCount: pastCount || undefined,
-        deskNotes: known?.deskNotes,
-        expectedBalance: r.expectedBalance,
-        amountPaid: r.amountPaid,
-      };
+  const needsBed: ArrivalsNeedsBedRow[] = [];
+  for (const r of reservations.filter((row) => row.status === "expected")) {
+    const matches = await findTravellersByName(hostel.id, r.guestName);
+    const watch = matches.find((t) => t.blacklisted);
+    const known = matches[0];
+    const pastCount = known
+      ? (await listPastStaysForTraveller(hostel.id, known.id)).length
+      : 0;
+    needsBed.push({
+      id: r.id,
+      guestName: r.guestName,
+      guestCount: r.guestCount,
+      roomTypeLabel: r.roomTypeLabel,
+      sourceLabel: reservationSourceLabel(r.source),
+      externalId: r.externalId,
+      arrivalLabel: formatStayDate(r.arrivalAt),
+      departureLabel: formatStayDate(r.departureAt),
+      notes: r.notes,
+      isSimulation: r.isSimulation,
+      watchlistReason: watch?.blacklistReason ?? (watch ? "Watchlist" : undefined),
+      pastStayCount: pastCount || undefined,
+      deskNotes: known?.deskNotes,
+      expectedBalance: r.expectedBalance,
+      amountPaid: r.amountPaid,
     });
+  }
 
   const assignedOpen = reservations.filter((r) => r.status === "assigned");
   const linkedStayIds = new Set(
     assignedOpen.map((r) => r.stayId).filter((id): id is string => Boolean(id)),
   );
 
-  function readyFromReservation(
-    r: (typeof assignedOpen)[number],
-  ): ArrivalsReadyRow | null {
-    if (!r.stayId || !r.roomId || !r.bedId) return null;
-    const stay = getLiveStay(r.stayId);
-    if (!stay || stay.status !== "upcoming") return null;
+  const readyFromRes: ArrivalsReadyRow[] = [];
+  for (const r of assignedOpen) {
+    if (!r.stayId || !r.roomId || !r.bedId) continue;
+    const stay = await getStay(r.stayId);
+    if (!stay || stay.status !== "upcoming") continue;
     const room = roomById.get(r.roomId);
     const bed = bedById.get(r.bedId);
-    if (!room || !bed) return null;
-    return {
+    if (!room || !bed) continue;
+    readyFromRes.push({
       id: r.id,
       guestName: r.guestName,
       sourceLabel: reservationSourceLabel(r.source),
@@ -106,41 +104,39 @@ export default async function StaffArrivalsPage() {
       isSimulation: r.isSimulation,
       reservationId: r.id,
       stayId: stay.id,
-    };
+    });
   }
 
-  const readyFromRes = assignedOpen
-    .map(readyFromReservation)
-    .filter((row): row is ArrivalsReadyRow => row !== null);
-
-  const orphanUpcoming = getPendingStaysLive(hostel.id).filter(
+  const orphanUpcoming = (await getPendingStays(hostel.id)).filter(
     (s) => !linkedStayIds.has(s.id),
   );
-  const readyOrphans: ArrivalsReadyRow[] = orphanUpcoming.flatMap((stay) => {
-    const traveller = getTravellerById(stay.travellerId);
+  const readyOrphans: ArrivalsReadyRow[] = [];
+  for (const stay of orphanUpcoming) {
+    const traveller = await getTraveller(stay.travellerId);
     const room = roomById.get(stay.roomId);
     const bed = bedById.get(stay.bedId);
-    if (!traveller || !room || !bed) return [];
-    return [
-      {
-        id: stay.id,
-        guestName: traveller.firstName,
-        sourceLabel: "Issued stay",
-        roomName: room.name,
-        bedLabel: bed.label,
-        pin: stay.demoPin || "",
-        arrivalLabel: formatStayDate(stay.checkIn),
-        stayId: stay.id,
-      },
-    ];
-  });
+    if (!traveller || !room || !bed) continue;
+    readyOrphans.push({
+      id: stay.id,
+      guestName: traveller.firstName,
+      sourceLabel: "Issued stay",
+      roomName: room.name,
+      bedLabel: bed.label,
+      pin: stay.demoPin || "",
+      arrivalLabel: formatStayDate(stay.checkIn),
+      stayId: stay.id,
+    });
+  }
 
   const ready = [...readyFromRes, ...readyOrphans];
-  const arrivingNow = ready.filter((row) => {
-    const stay = getLiveStay(row.stayId);
-    if (!stay) return false;
-    return isSameLocalDay(stay.checkIn, now) || new Date(stay.checkIn) <= now;
-  });
+  const arrivingNow: ArrivalsReadyRow[] = [];
+  for (const row of ready) {
+    const stay = await getStay(row.stayId);
+    if (!stay) continue;
+    if (isSameLocalDay(stay.checkIn, now) || new Date(stay.checkIn) <= now) {
+      arrivingNow.push(row);
+    }
+  }
   const arrivingIds = new Set(arrivingNow.map((r) => r.stayId));
   /** Ready lane: PIN issued but not also in Arriving now (avoid duplicate cards). */
   const readyWaiting = ready.filter((row) => !arrivingIds.has(row.stayId));
@@ -160,7 +156,7 @@ export default async function StaffArrivalsPage() {
             booking by hand. Give them a bed, check them in, hand over the phone
             code. When they leave, check out on Guests so the bed is free again.
             {pgArrivals
-              ? " Bookings and beds can live in Postgres; phone unlock codes still use the demo database for now."
+              ? " Bookings, beds, and stay PINs use Postgres when DATABASE_URL is set."
               : ""}
           </p>
           <nav className="staff-ops__btn-row mt-4" aria-label="Arrivals shortcuts">

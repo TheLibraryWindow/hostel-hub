@@ -14,11 +14,11 @@ import { countOpenHouseOps } from "@/data/demo/house-ops-store";
 import {
   countArrivalsNeedingBed,
 } from "@/data/demo/reservation-store";
-import { getActiveStaysForHostel } from "@/data/demo/seed";
 import {
-  getPendingStaysLive,
+  getActiveStays,
+  getPendingStays,
   stayBalanceDue,
-} from "@/data/demo/stay-store";
+} from "@/data/stays";
 import { isSameLocalDay } from "@/lib/guest";
 import {
   hasHouseFloorModules,
@@ -51,8 +51,8 @@ export default async function StaffOverviewPage() {
   const canAdmin = hasStaffCapability(session.role, "admin");
   const canCheckIn = hasStaffCapability(session.role, "checkIn");
 
-  const activeStays = getActiveStaysForHostel(hostel.id);
-  const pendingStays = getPendingStaysLive(hostel.id);
+  const activeStays = await getActiveStays(hostel.id);
+  const pendingStays = await getPendingStays(hostel.id);
   const handoverNotes = modules.shiftHandover
     ? listHandoverNotes(hostel.id)
     : [];
@@ -63,7 +63,7 @@ export default async function StaffOverviewPage() {
   const leavingToday = activeStays.filter((s) =>
     isSameLocalDay(s.checkOut, now),
   );
-  const houseOps = countOpenHouseOps(hostel.id, modules);
+  const houseOps = await countOpenHouseOps(hostel.id, modules);
   const hostelRooms = allRooms.filter((r) => r.hostelId === hostel.id);
   const roomIds = new Set(hostelRooms.map((r) => r.id));
   const bedCount = allBeds.filter((b) => roomIds.has(b.roomId)).length;

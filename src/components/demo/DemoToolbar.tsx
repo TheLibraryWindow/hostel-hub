@@ -39,11 +39,14 @@ export function DemoToolbar({
   const pathname = usePathname();
   // SSR + first client paint share this default — localStorage applied after mount.
   const [view, setView] = useState<DemoViewport>("desktop");
-  const [nativeNarrow, setNativeNarrow] = useState(false);
+  // null until hydrated so we don't flash the viewport toggle on real phones.
+  const [nativeNarrow, setNativeNarrow] = useState<boolean | null>(null);
 
   const inferredRole: DemoRole =
     activeRole ??
     (pathname.startsWith("/staff") ? "staff" : "guest");
+
+  const showViewportToggle = nativeNarrow === false;
 
   useEffect(() => {
     const mq = window.matchMedia(NARROW_MQ);
@@ -62,7 +65,7 @@ export function DemoToolbar({
   function setViewport(next: DemoViewport) {
     setView(next);
     window.localStorage.setItem(VIEW_KEY, next);
-    applyViewportClass(next, nativeNarrow);
+    applyViewportClass(next, nativeNarrow === true);
   }
 
   function goGuest() {
@@ -79,40 +82,32 @@ export function DemoToolbar({
     <div className="demo-toolbar" role="region" aria-label="Demo controls">
       <p className="demo-toolbar__eyebrow">Demo controls</p>
       <div className="demo-toolbar__groups">
-        <div
-          className="demo-toolbar__group"
-          role="group"
-          aria-label="Viewport preview"
-        >
-          <button
-            type="button"
-            className={`demo-toolbar__btn${view === "desktop" || nativeNarrow ? " demo-toolbar__btn--active" : ""}`}
-            aria-pressed={view === "desktop" || nativeNarrow}
-            disabled={nativeNarrow}
-            title={
-              nativeNarrow
-                ? "Already on a narrow screen"
-                : "Desktop stage + rail layout"
-            }
-            onClick={() => setViewport("desktop")}
+        {showViewportToggle ? (
+          <div
+            className="demo-toolbar__group demo-toolbar__group--viewport"
+            role="group"
+            aria-label="Viewport preview"
           >
-            Desktop
-          </button>
-          <button
-            type="button"
-            className={`demo-toolbar__btn${view === "phone" && !nativeNarrow ? " demo-toolbar__btn--active" : ""}`}
-            aria-pressed={view === "phone" && !nativeNarrow}
-            disabled={nativeNarrow}
-            title={
-              nativeNarrow
-                ? "Already on a narrow screen"
-                : "Phone-width preview (~390px)"
-            }
-            onClick={() => setViewport("phone")}
-          >
-            Phone
-          </button>
-        </div>
+            <button
+              type="button"
+              className={`demo-toolbar__btn${view === "desktop" ? " demo-toolbar__btn--active" : ""}`}
+              aria-pressed={view === "desktop"}
+              title="Desktop stage + rail layout"
+              onClick={() => setViewport("desktop")}
+            >
+              Desktop
+            </button>
+            <button
+              type="button"
+              className={`demo-toolbar__btn${view === "phone" ? " demo-toolbar__btn--active" : ""}`}
+              aria-pressed={view === "phone"}
+              title="Phone-width preview (~390px)"
+              onClick={() => setViewport("phone")}
+            >
+              Phone
+            </button>
+          </div>
+        ) : null}
 
         <div
           className="demo-toolbar__group"
@@ -138,8 +133,10 @@ export function DemoToolbar({
         </div>
       </div>
       <p className="demo-toolbar__note">
-        Preview only · Desktop = stage + rail · Phone = focused frame
-        {nativeNarrow ? " · native phone" : ""}
+        Preview only
+        {showViewportToggle
+          ? " · Desktop = stage + rail · Phone = focused frame"
+          : ""}
         {" · "}
         <Link href="/demo" className="underline underline-offset-2">
           Walkthrough

@@ -35,13 +35,14 @@ import {
   checkInStay,
   checkoutStay,
   createStay,
-  listLiveStaysForHostel,
+  getTraveller,
   listPastStaysForTraveller,
+  listStaysForHostel,
   resetStayToUpcoming,
   revokeStay,
   updateStayFolio,
   updateTravellerDeskProfile,
-} from "@/data/demo/stay-store";
+} from "@/data/stays";
 import {
   assignReservationBed,
   cancelReservation,
@@ -61,7 +62,6 @@ import {
 } from "@/data/demo/event-store";
 import {
   beds as allBeds,
-  getTravellerById,
   rooms as allRooms,
   verifyStaffAccess,
 } from "@/data/demo/seed";
@@ -585,7 +585,7 @@ export async function authoriseGuestCheckIn(
   const stayId = String(formData.get("stayId") ?? "").trim();
   if (!stayId) return { error: "Missing stay." };
 
-  const stay = checkInStay(stayId);
+  const stay = await checkInStay(stayId);
   if (!stay || stay.hostelId !== hostelId) {
     return { error: "Could not check in that guest." };
   }
@@ -615,7 +615,7 @@ export async function resetPendingArrival(
     later.setDate(later.getDate() + 1);
   }
 
-  const stay = resetStayToUpcoming(stayId, later.toISOString());
+  const stay = await resetStayToUpcoming(stayId, later.toISOString());
   if (!stay || stay.hostelId !== hostelId) {
     return { error: "Could not reset that stay." };
   }
@@ -1154,7 +1154,7 @@ export async function closeStaffDay(
   );
   if (blocked) return blocked;
 
-  const snapshot = saveDailyCloseSnapshot({
+  const snapshot = await saveDailyCloseSnapshot({
     hostelId,
     closedBy: String(formData.get("closedBy") ?? "").trim() || "Desk",
     note: String(formData.get("note") ?? "").trim() || undefined,
@@ -1199,7 +1199,8 @@ export async function createStaffStay(
     return { error: "Pick a free bed in this hostel." };
   }
 
-  const occupied = listLiveStaysForHostel(hostelId).some(
+  const hostelStays = await listStaysForHostel(hostelId);
+  const occupied = hostelStays.some(
     (s) =>
       s.bedId === bedId &&
       s.status !== "checked-out" &&
@@ -1218,7 +1219,7 @@ export async function createStaffStay(
     return { error: "Check-out must be after check-in." };
   }
 
-  const { stay, traveller } = createStay({
+  const { stay, traveller } = await createStay({
     hostelId,
     firstName,
     roomId: room.id,
@@ -1435,10 +1436,11 @@ export async function revokeStaffStay(
   const hostelId = gate.hostelId;
 
   const stayId = String(formData.get("stayId") ?? "").trim();
-  const stay = listLiveStaysForHostel(hostelId).find((s) => s.id === stayId);
+  const hostelStays = await listStaysForHostel(hostelId);
+  const stay = hostelStays.find((s) => s.id === stayId);
   if (!stay) return { error: "Stay not found for this hostel." };
 
-  revokeStay(stayId);
+  await revokeStay(stayId);
   revalidateGuestAndStaff();
   return { success: "Stay revoked — guest PIN no longer works." };
 }
@@ -1452,19 +1454,21 @@ export async function checkoutStaffStay(
   const hostelId = gate.hostelId;
 
   const stayId = String(formData.get("stayId") ?? "").trim();
-  const stay = listLiveStaysForHostel(hostelId).find((s) => s.id === stayId);
+  const hostelStays = await listStaysForHostel(hostelId);
+  const stay = hostelStays.find((s) => s.id === stayId);
   if (!stay) return { error: "Stay not found for this hostel." };
   if (stay.status !== "checked-in") {
     return { error: "Only checked-in guests can check out." };
   }
 
-  const checkedOut = checkoutStay(stayId);
+  const checkedOut = await checkoutStay(stayId);
   if (!checkedOut) return { error: "Could not check out that guest." };
 
   const hostel = getStaffHostel(hostelId);
   const modules = hostel ? resolveHouseOpsModules(hostel) : null;
   if (modules?.bedTurns) {
-    const hasOpenTurn = listBedTurns(hostelId).some(
+    const turns = await listBedTurns(hostelId);
+    const hasOpenTurn = turns.some(
       (t) => t.bedId === stay.bedId && t.status !== "ready",
     );
     if (!hasOpenTurn) {
@@ -1495,9 +1499,8 @@ export async function updateStaffGuestProfile(
   const hostelId = gate.hostelId;
 
   const travellerId = String(formData.get("travellerId") ?? "").trim();
-  const stay = listLiveStaysForHostel(hostelId).find(
-    (s) => s.travellerId === travellerId,
-  );
+  const hostelStays = await listStaysForHostel(hostelId);
+  const stay = hostelStays.find((s) => s.travellerId === travellerId);
   if (!stay) return { error: "Guest not found for this hostel." };
 
   const deskNotes = String(formData.get("deskNotes") ?? "");
@@ -1509,7 +1512,7 @@ export async function updateStaffGuestProfile(
   const blacklisted = formData.get("blacklisted") === "on";
   const blacklistReason = String(formData.get("blacklistReason") ?? "");
 
-  const updated = updateTravellerDeskProfile(travellerId, {
+  const updated = await updateTravellerDeskProfile(travellerId, {
     deskNotes,
     tags,
     blacklisted,
@@ -1530,7 +1533,8 @@ export async function updateStaffStayFolio(
   const hostelId = gate.hostelId;
 
   const stayId = String(formData.get("stayId") ?? "").trim();
-  const stay = listLiveStaysForHostel(hostelId).find((s) => s.id === stayId);
+  const hostelStays = await listStaysForHostel(hostelId);
+  const stay = hostelStays.find((s) => s.id === stayId);
   if (!stay) return { error: "Stay not found for this hostel." };
 
   const markPaid = formData.get("markPaid") === "1";
@@ -1548,7 +1552,7 @@ export async function updateStaffStayFolio(
     return { error: "Amounts must be numbers." };
   }
 
-  const updated = updateStayFolio(stayId, {
+  const updated = await updateStayFolio(stayId, {
     totalCharge,
     paidAmount,
     folioNote,
@@ -1573,9 +1577,13 @@ export async function getStaffGuestHistory(
   travellerId: string,
   excludeStayId?: string,
 ) {
-  const traveller = getTravellerById(travellerId);
+  const traveller = await getTraveller(travellerId);
   if (!traveller) return null;
-  const past = listPastStaysForTraveller(hostelId, travellerId, excludeStayId);
+  const past = await listPastStaysForTraveller(
+    hostelId,
+    travellerId,
+    excludeStayId,
+  );
   return { traveller, past };
 }
 

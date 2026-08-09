@@ -519,7 +519,7 @@ export function OutExperience({
             onSelect={setSelection}
             className="h-full w-full"
             bottomPadPx={
-              sheetOpen ? 300 : view === "map" && !sheetOpen ? 160 : 0
+              sheetOpen ? 460 : view === "map" && !sheetOpen ? 160 : 0
             }
             showPlaces={layer === "places" || (layer === "deals" && dealsEnabled)}
             showEvents={

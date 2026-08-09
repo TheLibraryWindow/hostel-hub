@@ -9,9 +9,8 @@ import { HouseCheckInCard } from "@/components/guest/HouseCheckInCard";
 import { NextOutCard, NextOutFallback } from "@/components/guest/NextOutCard";
 import { PreCheckInTrip } from "@/components/guest/PreCheckInTrip";
 import { StatusChip } from "@/components/ui/StatusChip";
-import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
-import { isStayUnlocked, stayBalanceDue } from "@/data/demo/stay-store";
+import { getStayBundle, isStayUnlocked, stayBalanceDue } from "@/data/stays";
 import { formatStayDate, nightsRemaining } from "@/lib/guest";
 import { buildGuestHome } from "@/lib/guest-home";
 import {
@@ -44,7 +43,7 @@ export default async function GuestHousePage({
   const { pay } = await searchParams;
   const payMessage = payStatusMessage(pay);
 
-  const bundle = getStayBundle(stayId);
+  const bundle = await getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
   const hostel = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
@@ -53,15 +52,16 @@ export default async function GuestHousePage({
   const showGuestReport = isGuestReportingEnabled(modules);
   const showGuestRequest = isGuestRequestSubmitEnabled(modules);
 
+  const home = await buildGuestHome(stayId);
+
   if (!isStayUnlocked(stay)) {
     return (
-      <GuestPageShell hostelId={hostel.id} showNav>
+      <GuestPageShell hostelId={hostel.id} hostelName={hostel.name} showNav>
         <PreCheckInTrip hostel={hostel} stay={stay} traveller={traveller} />
       </GuestPageShell>
     );
   }
 
-  const home = buildGuestHome(stayId);
   if (!home) redirect("/guest/access");
 
   const { room, bed, announcement, nextEvent, greeting } = home;
@@ -69,7 +69,12 @@ export default async function GuestHousePage({
   const checkoutLabel = formatStayDate(stay.checkOut);
 
   return (
-    <GuestPageShell hostelId={hostel.id} stayId={stay.id} chapter="house">
+    <GuestPageShell
+      hostelId={hostel.id}
+      hostelName={hostel.name}
+      stayId={stay.id}
+      chapter="house"
+    >
       <div className="guest-house guest-house--checkin">
         <HouseAsideHeader
           hostelId={hostel.id}

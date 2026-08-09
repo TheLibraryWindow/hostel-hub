@@ -14,6 +14,7 @@
  * Keep that invariant if you touch this file.
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { gardenStays, gardenTravellers } from "@/data/demo/garden-occupancy";
 import { seedGardenReservationFixtures } from "@/data/demo/reservation-fixtures";
@@ -69,12 +70,21 @@ export interface LiveDbState {
   reservations: Reservation[];
 }
 
-const DB_PATH = path.join(process.cwd(), ".data", "hostel-hub.json");
-const DB_DIR = path.dirname(DB_PATH);
 const COMMIT_DEBOUNCE_MS = 120;
 
+/** On Vercel the deploy FS is read-only — persist under os.tmpdir(). */
+function resolveDbPath(): string {
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), "hostel-hub.json");
+  }
+  return path.join(process.cwd(), ".data", "hostel-hub.json");
+}
+
+const DB_PATH = resolveDbPath();
+const DB_DIR = path.dirname(DB_PATH);
+
 /** Fresh state built from the demo seed data — used on first run only. */
-function buildSeedState(): LiveDbState {
+export function buildSeedState(): LiveDbState {
   return {
     version: LIVE_DB_VERSION,
     hostels: Object.fromEntries(
@@ -303,4 +313,19 @@ export function updateState<T>(fn: (state: LiveDbState) => T): T {
   const result = fn(state);
   commitLiveDb();
   return result;
+}
+
+/**
+ * Replace in-memory + disk state with a fresh Garden seed snapshot.
+ * Used by one-click demo reset (live-db path).
+ */
+export function resetLiveDbToSeed(): LiveDbState {
+  if (globalRef.__hostelHubLiveDbCommitTimer) {
+    clearTimeout(globalRef.__hostelHubLiveDbCommitTimer);
+    globalRef.__hostelHubLiveDbCommitTimer = undefined;
+  }
+  const seeded = buildSeedState();
+  globalRef.__hostelHubLiveDb = seeded;
+  writeStateToDisk(seeded);
+  return seeded;
 }

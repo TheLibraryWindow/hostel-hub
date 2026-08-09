@@ -23,7 +23,7 @@ export default async function GuestAccessPage({
   const initialPin = params.pin;
 
   return (
-    <GuestPageShell showNav={false}>
+    <GuestPageShell showNav={false} brandedAsHostel={false}>
       <div className="guest-access animate-fade-rise pt-2">
         <p className="type-label text-accent-primary">Guest access</p>
         <h1 className="mt-3 type-page">Unlock your stay</h1>

@@ -3,9 +3,8 @@ import { GuestChapterLocked } from "@/components/guest/GuestChapterLocked";
 import { GuestOutCalendar } from "@/components/guest/GuestOutCalendar";
 import { GuestPageShell } from "@/components/guest/GuestPageShell";
 import { listEventsForHostel } from "@/data/demo/event-store";
-import { getStayBundle } from "@/data/demo/seed";
 import { getLiveHostel } from "@/data/demo/staff-store";
-import { isStayUnlocked } from "@/data/demo/stay-store";
+import { getStayBundle, isStayUnlocked } from "@/data/stays";
 import { getGuestStayId } from "@/lib/guest-actions";
 import { redirect } from "next/navigation";
 
@@ -17,14 +16,14 @@ export default async function GuestEventsPage() {
   const stayId = await getGuestStayId();
   if (!stayId) redirect("/guest/access");
 
-  const bundle = getStayBundle(stayId);
+  const bundle = await getStayBundle(stayId);
   if (!bundle) redirect("/guest/access");
 
   const hostel = getLiveHostel(bundle.stay.hostelId) ?? bundle.hostel;
 
   if (!isStayUnlocked(bundle.stay)) {
     return (
-      <GuestPageShell hostelId={hostel.id} showNav>
+      <GuestPageShell hostelId={hostel.id} hostelName={hostel.name} showNav>
         <GuestChapterLocked chapter="Events" />
       </GuestPageShell>
     );
@@ -33,7 +32,12 @@ export default async function GuestEventsPage() {
   const events = listEventsForHostel(hostel.id);
 
   return (
-    <GuestPageShell hostelId={hostel.id} stayId={stayId} chapter="events">
+    <GuestPageShell
+      hostelId={hostel.id}
+      hostelName={hostel.name}
+      stayId={stayId}
+      chapter="events"
+    >
       <div className="guest-events animate-fade-rise" data-tour="guest-events">
         <header className="mb-5">
           <p className="type-label text-text-muted">Events</p>

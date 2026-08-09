@@ -1,15 +1,11 @@
 "use server";
 
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
-import { findStayByAccess, getStayBundle } from "@/data/demo/seed";
+import { findStayByHostelCodeAndPin, getStayBundle, isStayUnlocked } from "@/data/stays";
 import {
   createFaultTicket,
   createGuestRequest,
 } from "@/data/demo/house-ops-store";
 import { getLiveHostel } from "@/data/demo/staff-store";
-import { isStayUnlocked } from "@/data/demo/stay-store";
 import { GUEST_SESSION_COOKIE } from "@/lib/guest";
 import {
   isGuestReportingEnabled,
@@ -17,6 +13,9 @@ import {
   resolveHouseOpsModules,
 } from "@/lib/house-ops-modules";
 import type { GuestRequestKind } from "@/lib/types";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 
 export type GuestAccessState = {
   error?: string;
@@ -43,7 +42,7 @@ export async function authenticateGuest(
     return { error: "Stay PINs are six digits. Check the message from reception." };
   }
 
-  const stay = findStayByAccess(hostelCode, pin);
+  const stay = await findStayByHostelCodeAndPin(hostelCode, pin);
   if (!stay) {
     return {
       error:
@@ -89,7 +88,7 @@ export async function reportGuestFault(
   const stayId = await getGuestStayId();
   if (!stayId) return { error: "Your stay session expired. Unlock again." };
 
-  const bundle = getStayBundle(stayId);
+  const bundle = await getStayBundle(stayId);
   if (!bundle || !isStayUnlocked(bundle.stay)) {
     return { error: "Check-in with reception before reporting an issue." };
   }
@@ -136,7 +135,7 @@ export async function submitGuestRequest(
   const stayId = await getGuestStayId();
   if (!stayId) return { error: "Your stay session expired. Unlock again." };
 
-  const bundle = getStayBundle(stayId);
+  const bundle = await getStayBundle(stayId);
   if (!bundle || !isStayUnlocked(bundle.stay)) {
     return { error: "Check-in with reception before sending a request." };
   }
