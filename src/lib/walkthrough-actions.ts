@@ -183,7 +183,8 @@ async function createFreshSalesDemoReservation(
 
 /**
  * Keep a Needs-bed sales booking alive for Arrivals spotlight steps.
- * Recreates after Garden reset or when client walkthrough state is stale.
+ * Recreates only when missing/cancelled — never wipe an assigned/checked-in
+ * booking (Back from check-in would otherwise destroy the demo stay).
  */
 export async function ensureWalkthroughNeedsBedBooking(
   reservationId: string,
@@ -195,7 +196,7 @@ export async function ensureWalkthroughNeedsBedBooking(
     reservationId,
     tripToken,
   );
-  if (existing?.status === "expected") {
+  if (existing) {
     return reservationResultFields(existing);
   }
 
@@ -207,6 +208,17 @@ export async function ensureWalkthroughNeedsBedBooking(
     ...reservationResultFields(created.reservation),
     pin: "",
   };
+}
+
+/**
+ * Trip / email beats: repair stale tripToken after Garden reset without 404.
+ */
+export async function ensureWalkthroughTripBooking(
+  reservationId: string,
+  tripToken?: string,
+  guestName = "Alex",
+): Promise<WalkthroughActionResult> {
+  return ensureWalkthroughNeedsBedBooking(reservationId, tripToken, guestName);
 }
 
 /** Seed a sales booking and activate the walkthrough cookie. */
@@ -296,9 +308,18 @@ export async function walkthroughAssignBed(
   }
 
   const free = await listFreeBedsForHostel(SALES_DEMO_HOSTEL_ID);
-  const bed = free[0];
+  let bed = free[0];
   if (!bed) {
-    return { error: "No free beds — free a bed or reset the demo." };
+    // Prior sales-demo stays can pin beds after a partial run — clear and retry once.
+    const created = await createFreshSalesDemoReservation(guestName);
+    if ("error" in created) {
+      return { error: "No free beds — free a bed or reset the demo." };
+    }
+    reservation = created.reservation;
+    bed = (await listFreeBedsForHostel(SALES_DEMO_HOSTEL_ID))[0];
+    if (!bed) {
+      return { error: "No free beds — free a bed or reset the demo." };
+    }
   }
 
   const result = await assignReservationBed(reservation.id, bed.bedId);

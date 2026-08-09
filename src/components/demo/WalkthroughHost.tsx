@@ -25,6 +25,7 @@ import {
   endWalkthrough,
   ensureWalkthroughNeedsBedBooking,
   ensureWalkthroughStaffSession,
+  ensureWalkthroughTripBooking,
   restartWalkthrough,
   walkthroughAssignBed,
   walkthroughCheckIn,
@@ -74,6 +75,15 @@ async function runEnsures(
     if (ensure === "staff-session") {
       const result = await ensureWalkthroughStaffSession();
       if (result.error) return { state: next, error: result.error };
+    }
+    if (ensure === "trip-booking") {
+      const result = await ensureWalkthroughTripBooking(
+        next.reservationId,
+        next.tripToken,
+        next.guestName,
+      );
+      if (result.error) return { state: next, error: result.error };
+      next = applyActionResult(next, result);
     }
     if (ensure === "needs-bed-booking") {
       const result = await ensureWalkthroughNeedsBedBooking(

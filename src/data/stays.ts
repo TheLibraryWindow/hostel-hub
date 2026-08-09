@@ -7,6 +7,7 @@
  */
 import {
   beds as allBeds,
+  hostels as seedHostels,
   rooms as allRooms,
 } from "@/data/demo/seed";
 import {
@@ -46,8 +47,10 @@ import {
   updateTravellerDeskProfilePg,
 } from "@/data/pg/stay-store";
 import { getState } from "@/data/persist/live-db";
+import { prisma } from "@/lib/db";
 import { usePostgresStays } from "@/lib/flags";
 import type {
+  Hostel,
   Stay,
   StayPaymentStatus,
   Traveller,
@@ -65,13 +68,33 @@ function usePg(): boolean {
   return usePostgresStays();
 }
 
-function findHostelByCode(hostelCode: string) {
-  const code = hostelCode.trim().toLowerCase();
+function hostelFromSeedOrLive(hostelId: string): Hostel | null {
   return (
-    Object.values(getState().hostels).find(
-      (h) => h.code.toLowerCase() === code,
-    ) ?? null
+    getStaffHostel(hostelId) ??
+    seedHostels.find((h) => h.id === hostelId) ??
+    null
   );
+}
+
+async function findHostelByCode(hostelCode: string): Promise<Hostel | null> {
+  const code = hostelCode.trim().toLowerCase();
+  if (!code) return null;
+
+  const fromLive = Object.values(getState().hostels).find(
+    (h) => h.code.toLowerCase() === code,
+  );
+  if (fromLive) return fromLive;
+
+  const fromSeed = seedHostels.find((h) => h.code.toLowerCase() === code);
+  if (fromSeed) return fromSeed;
+
+  if (usePg()) {
+    const row = await prisma.hostel.findFirst({
+      where: { code: { equals: hostelCode.trim(), mode: "insensitive" } },
+    });
+    if (row) return hostelFromSeedOrLive(row.id);
+  }
+  return null;
 }
 
 export async function getStay(stayId: string): Promise<Stay | null> {
@@ -103,7 +126,7 @@ export async function findStayByHostelCodeAndPin(
   hostelCode: string,
   pin: string,
 ): Promise<Stay | null> {
-  const hostel = findHostelByCode(hostelCode);
+  const hostel = await findHostelByCode(hostelCode);
   if (!hostel) return null;
   return findStayByAccess(hostel.id, pin);
 }
@@ -221,7 +244,7 @@ export async function getStayBundle(stayId: string) {
   const stay = await getStay(stayId);
   if (!stay) return null;
 
-  const hostel = getStaffHostel(stay.hostelId);
+  const hostel = hostelFromSeedOrLive(stay.hostelId);
   const traveller = await getTraveller(stay.travellerId);
   const room = allRooms.find((r) => r.id === stay.roomId);
   const bed = allBeds.find((b) => b.id === stay.bedId);

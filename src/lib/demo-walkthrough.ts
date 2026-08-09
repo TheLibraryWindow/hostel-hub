@@ -39,6 +39,7 @@ export type WalkthroughStepId =
 
 export type WalkthroughEnsure =
   | "staff-session"
+  | "trip-booking"
   | "needs-bed-booking"
   | "assign-bed"
   | "check-in"
@@ -82,6 +83,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     body: "They see your hostel name and colours, and a light preview of the trip. Still locked until reception checks them in.",
     spotlight: "trip-hero",
     path: (s) => s.tripPath,
+    ensure: ["trip-booking"],
   },
   {
     id: "trip-locked",
@@ -89,6 +91,7 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
     body: "Wi‑Fi, city tips, and meeting other guests wait until someone at the desk says they’re here.",
     spotlight: "trip-locked",
     path: (s) => s.tripPath,
+    ensure: ["trip-booking"],
   },
   {
     id: "desk-overview",

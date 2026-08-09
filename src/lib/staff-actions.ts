@@ -168,12 +168,35 @@ export async function authenticateStaff(
 export async function clearStaffSession() {
   const jar = await cookies();
   jar.delete(STAFF_SESSION_COOKIE);
+  try {
+    const { signOut } = await import("@/auth");
+    await signOut({ redirect: false });
+  } catch {
+    // Auth.js may throw NEXT_REDIRECT or be unavailable — cookie already cleared.
+  }
   redirect("/staff/access");
 }
 
 export async function getStaffSession(): Promise<StaffSession | null> {
   const jar = await cookies();
-  return parseStaffSessionCookie(jar.get(STAFF_SESSION_COOKIE)?.value);
+  const fromCookie = parseStaffSessionCookie(
+    jar.get(STAFF_SESSION_COOKIE)?.value,
+  );
+  if (fromCookie) return fromCookie;
+
+  // Auth.js email staff (Postgres membership) — same desk gates as PIN cookie.
+  try {
+    const { auth } = await import("@/auth");
+    const authSession = await auth();
+    const hostelId = authSession?.user?.hostelId;
+    const role = authSession?.user?.role;
+    if (hostelId && role && isStaffRole(role)) {
+      return { hostelId, role };
+    }
+  } catch {
+    // Auth/DB unavailable — fall through as signed out.
+  }
+  return null;
 }
 
 export async function getStaffHostelId(): Promise<string | null> {
