@@ -23,7 +23,7 @@ export function GuestPageShell({
 }: {
   children: ReactNode;
   showNav?: boolean;
-  layout?: "default" | "map";
+  layout?: "default" | "map" | "gate";
   /** Hostel for appearance tokens (colours, name, bubbles). */
   hostelId?: string;
   /** Server hostel name fallback when appearance has no displayName. */
@@ -96,7 +96,7 @@ export function GuestPageShell({
           ) : null}
           <AmbientLights />
           <div
-            className={`guest-shell relative z-[1] ${showNav ? "pb-guest-nav" : "pb-10"}`}
+            className={`guest-shell relative z-[1] ${layout === "gate" ? "guest-shell--gate" : ""} ${showNav ? "pb-guest-nav" : "pb-10"}`}
           >
             <div className="guest-shell__content px-[var(--page-pad)] pt-4">
               {topBrand}
