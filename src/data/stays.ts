@@ -14,6 +14,7 @@ import {
   checkInStay as checkInStayLive,
   checkoutStay as checkoutStayLive,
   createStay as createStayLive,
+  ensureStayAccessWindowLive,
   findLiveStayByAccess,
   findTravellersByName as findTravellersByNameLive,
   generateUniqueStayPin as generateUniqueStayPinLive,
@@ -21,17 +22,21 @@ import {
   getLiveStay,
   getPendingStaysLive,
   listLiveStaysForHostel,
+  listOccupyingStaysLive,
   listPastStaysForTraveller as listPastStaysForTravellerLive,
   resetStayToUpcoming as resetStayToUpcomingLive,
   revokeStay as revokeStayLive,
   updateStayFolio as updateStayFolioLive,
   updateTravellerDeskProfile as updateTravellerDeskProfileLive,
 } from "@/data/demo/stay-store";
+import { DEMO_HOSTEL_CODE, DEMO_PENDING_PIN, DEMO_STAY_PIN } from "@/data/demo/credentials";
+import { gardenStays, gardenTravellers } from "@/data/demo/garden-occupancy";
 import { getStaffHostel } from "@/data/demo/staff-store";
 import {
   checkInStayPg,
   checkoutStayPg,
   createStayPg,
+  ensureStayAccessWindowPg,
   findStayByAccessPg,
   findTravellersByNamePg,
   generateUniqueStayPinPg,
@@ -39,14 +44,17 @@ import {
   getPendingStaysPg,
   getStayPg,
   getTravellerPg,
+  listOccupyingStaysPg,
   listPastStaysForTravellerPg,
   listStaysForHostelPg,
   resetStayToUpcomingPg,
   revokeStayPg,
   updateStayFolioPg,
   updateTravellerDeskProfilePg,
+  upsertStayPg,
+  upsertTravellerPg,
 } from "@/data/pg/stay-store";
-import { getState } from "@/data/persist/live-db";
+import { getState, updateState } from "@/data/persist/live-db";
 import { prisma } from "@/lib/db";
 import { usePostgresStays } from "@/lib/flags";
 import type {
@@ -109,6 +117,19 @@ export async function getTraveller(
   return getState().travellers[travellerId] ?? null;
 }
 
+export async function getTravellersByIds(
+  ids: Iterable<string>,
+): Promise<Record<string, Traveller>> {
+  const unique = [...new Set([...ids].filter(Boolean))];
+  const found = await Promise.all(unique.map((id) => getTraveller(id)));
+  const out: Record<string, Traveller> = {};
+  unique.forEach((id, i) => {
+    const person = found[i];
+    if (person) out[id] = person;
+  });
+  return out;
+}
+
 export async function listStaysForHostel(hostelId: string): Promise<Stay[]> {
   if (usePg()) return listStaysForHostelPg(hostelId);
   return listLiveStaysForHostel(hostelId);
@@ -122,13 +143,91 @@ export async function findStayByAccess(
   return findLiveStayByAccess(hostelId, pin);
 }
 
+function isGardenDemoPin(hostelCode: string, pin: string): boolean {
+  return (
+    hostelCode.trim().toLowerCase() === DEMO_HOSTEL_CODE.toLowerCase() &&
+    (pin === DEMO_STAY_PIN || pin === DEMO_PENDING_PIN)
+  );
+}
+
+/** Keep the sales-demo PIN window live even when seed dates have drifted. */
+function withFreshDemoAccess(stay: Stay): Stay {
+  const now = new Date();
+  const checkOut = new Date(now);
+  checkOut.setDate(checkOut.getDate() + 3);
+  checkOut.setHours(11, 0, 0, 0);
+  const accessExpiresAt = new Date(checkOut);
+  accessExpiresAt.setDate(accessExpiresAt.getDate() + 1);
+
+  if (stay.status === "upcoming") {
+    return {
+      ...stay,
+      checkOut: checkOut.toISOString(),
+      accessExpiresAt: accessExpiresAt.toISOString(),
+    };
+  }
+
+  const checkIn = new Date(now);
+  checkIn.setDate(checkIn.getDate() - 1);
+  checkIn.setHours(14, 0, 0, 0);
+  return {
+    ...stay,
+    status: "checked-in",
+    checkIn: checkIn.toISOString(),
+    checkOut: checkOut.toISOString(),
+    accessExpiresAt: accessExpiresAt.toISOString(),
+  };
+}
+
 export async function findStayByHostelCodeAndPin(
   hostelCode: string,
   pin: string,
 ): Promise<Stay | null> {
+  if (isGardenDemoPin(hostelCode, pin)) {
+    const restored = await restoreGardenDemoStayByPin(pin);
+    if (restored) return restored;
+  }
+
   const hostel = await findHostelByCode(hostelCode);
   if (!hostel) return null;
   return findStayByAccess(hostel.id, pin);
+}
+
+export async function ensureStayAccessWindow(
+  stayId: string,
+  now = new Date(),
+): Promise<Stay | null> {
+  if (usePg()) return ensureStayAccessWindowPg(stayId, now);
+  return ensureStayAccessWindowLive(stayId, now);
+}
+
+/** Re-seed Maya / River when the demo PIN was revoked or dates drifted. */
+export async function restoreGardenDemoStayByPin(
+  pin: string,
+): Promise<Stay | null> {
+  const stay = gardenStays.find((s) => s.demoPin === pin);
+  if (!stay || stay.status === "checked-out") return null;
+  const traveller = gardenTravellers.find((t) => t.id === stay.travellerId);
+  if (!traveller) return null;
+
+  const refreshed = withFreshDemoAccess(stay);
+
+  if (usePg()) {
+    try {
+      await upsertTravellerPg(traveller);
+      await upsertStayPg(refreshed);
+      const fromPg = await getStayPg(refreshed.id);
+      if (fromPg) return fromPg;
+    } catch {
+      // Dual-run: hosted Postgres can lag seed/FKs — keep the pitch path on live-db.
+    }
+  }
+
+  return updateState((state) => {
+    state.travellers[traveller.id] = { ...traveller };
+    state.stays[refreshed.id] = { ...refreshed };
+    return refreshed;
+  });
 }
 
 export async function getActiveStays(
@@ -145,6 +244,14 @@ export async function getPendingStays(
 ): Promise<Stay[]> {
   if (usePg()) return getPendingStaysPg(hostelId, now);
   return getPendingStaysLive(hostelId, now);
+}
+
+export async function listOccupyingStays(
+  hostelId: string,
+  now = new Date(),
+): Promise<Stay[]> {
+  if (usePg()) return listOccupyingStaysPg(hostelId, now);
+  return listOccupyingStaysLive(hostelId, now);
 }
 
 export async function listPastStaysForTraveller(

@@ -57,7 +57,10 @@ export function GuestAccessForm({
     initialPin?.trim() || (hasInvitePrefill ? "" : DEMO_STAY_PIN);
 
   return (
-    <div className="guest-access__stack mt-7 space-y-6" data-tour="guest-access-form">
+    <div
+      className="guest-access__stack mx-auto mt-7 w-full max-w-[16rem] space-y-6"
+      data-tour="guest-access-form"
+    >
       {!hasInvitePrefill ? (
         <form action={action} className="guest-access__demo-enter">
           <input type="hidden" name="hostelCode" value={DEMO_HOSTEL_CODE} />
@@ -65,7 +68,7 @@ export function GuestAccessForm({
           <button
             type="submit"
             disabled={pending}
-            className="guest-access__submit guest-access__submit--demo w-full rounded-[var(--radius-control)] bg-accent-primary px-5 py-3.5 text-base font-semibold text-text-on-accent transition-colors hover:bg-accent-primary-hover disabled:opacity-60"
+            className="guest-access__submit guest-access__submit--demo w-full rounded-[var(--radius-control)] bg-accent-primary px-4 py-2.5 text-sm font-semibold text-text-on-accent transition-colors hover:bg-accent-primary-hover disabled:opacity-60"
           >
             {pending ? "Opening Maya's stay…" : "Open the demo stay"}
           </button>
@@ -119,7 +122,7 @@ export function GuestAccessForm({
             autoComplete="off"
             spellCheck={false}
             defaultValue={hostelDefault}
-            className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface-elevated px-4 py-3.5 type-body text-text-primary shadow-soft placeholder:text-text-muted focus:border-accent-primary"
+            className="guest-access__input mt-2 block w-full rounded-[var(--radius-md)] border border-border bg-surface-elevated px-3 py-2 type-body text-text-primary shadow-soft placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
             placeholder="e.g. GARDEN-MAD"
             required
           />
@@ -138,7 +141,7 @@ export function GuestAccessForm({
             maxLength={6}
             autoComplete="one-time-code"
             defaultValue={pinDefault}
-            className="mt-2 w-full rounded-[var(--radius-md)] border border-border bg-surface-elevated px-4 py-3.5 type-body tracking-[0.35em] text-text-primary shadow-soft placeholder:tracking-normal placeholder:text-text-muted focus:border-accent-primary"
+            className="guest-access__input guest-access__input--pin mt-2 block w-full rounded-[var(--radius-md)] border border-border bg-surface-elevated px-3 py-2 type-body tracking-[0.18em] text-text-primary shadow-soft placeholder:tracking-normal placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
             placeholder="••••••"
             required
           />
@@ -156,7 +159,7 @@ export function GuestAccessForm({
         <button
           type="submit"
           disabled={pending}
-          className="guest-access__submit w-full rounded-[var(--radius-control)] border border-border-strong bg-surface-elevated px-5 py-3.5 text-base font-medium text-text-primary transition-colors hover:border-accent-primary hover:bg-surface disabled:opacity-60"
+          className="guest-access__submit w-full rounded-[var(--radius-control)] border border-border-strong bg-surface-elevated px-4 py-2.5 text-sm font-medium text-text-primary transition-colors hover:border-accent-primary hover:bg-surface disabled:opacity-60"
         >
           {pending ? "Opening…" : "Enter stay"}
         </button>

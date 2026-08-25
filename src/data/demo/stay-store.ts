@@ -29,8 +29,8 @@ export function findLiveStayByAccess(
       (s) =>
         s.hostelId === hostelId &&
         s.demoPin === trimmed &&
-        new Date(s.accessExpiresAt) > now &&
-        s.status !== "checked-out",
+        s.status !== "checked-out" &&
+        (s.status === "checked-in" || new Date(s.accessExpiresAt) > now),
     ) ?? null
   );
 }
@@ -91,6 +91,15 @@ export function getPendingStaysLive(hostelId: string, now = new Date()) {
     (s) =>
       s.status === "upcoming" &&
       new Date(s.checkOut) >= now &&
+      new Date(s.accessExpiresAt) > now,
+  );
+}
+
+/** Stays that still hold a bed — in-house or assigned pending check-in. */
+export function listOccupyingStaysLive(hostelId: string, now = new Date()) {
+  return listLiveStaysForHostel(hostelId).filter(
+    (s) =>
+      (s.status === "checked-in" || s.status === "upcoming") &&
       new Date(s.accessExpiresAt) > now,
   );
 }
@@ -391,6 +400,32 @@ export function checkoutStay(stayId: string): Stay | null {
     if (!current) return null;
     if (current.status !== "checked-in") return null;
     const next: Stay = { ...current, status: "checked-out" };
+    state.stays[stayId] = next;
+    return next;
+  });
+}
+
+/** Keep a checked-in demo stay unlockable after seed dates drift. */
+export function ensureStayAccessWindowLive(stayId: string, now = new Date()): Stay | null {
+  return updateState((state) => {
+    const current = state.stays[stayId];
+    if (!current || current.status !== "checked-in") return current ?? null;
+    if (
+      new Date(current.accessExpiresAt) > now &&
+      new Date(current.checkOut) >= now
+    ) {
+      return current;
+    }
+    const checkOut = new Date(now);
+    checkOut.setDate(checkOut.getDate() + 2);
+    checkOut.setHours(11, 0, 0, 0);
+    const accessExpiresAt = new Date(checkOut);
+    accessExpiresAt.setDate(accessExpiresAt.getDate() + 1);
+    const next: Stay = {
+      ...current,
+      checkOut: checkOut.toISOString(),
+      accessExpiresAt: accessExpiresAt.toISOString(),
+    };
     state.stays[stayId] = next;
     return next;
   });

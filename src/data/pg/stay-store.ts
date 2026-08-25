@@ -118,8 +118,11 @@ export async function findStayByAccessPg(
     where: {
       hostelId,
       demoPin: trimmed,
-      accessExpiresAt: { gt: now },
       status: { not: PgStayStatus.checked_out },
+      OR: [
+        { accessExpiresAt: { gt: now } },
+        { status: PgStayStatus.checked_in },
+      ],
     },
   });
   return row ? toDomainStay(row) : null;
@@ -149,6 +152,20 @@ export async function getPendingStaysPg(
       hostelId,
       status: PgStayStatus.upcoming,
       checkOut: { gte: now },
+      accessExpiresAt: { gt: now },
+    },
+  });
+  return rows.map(toDomainStay);
+}
+
+export async function listOccupyingStaysPg(
+  hostelId: string,
+  now = new Date(),
+): Promise<Stay[]> {
+  const rows = await prisma.stay.findMany({
+    where: {
+      hostelId,
+      status: { in: [PgStayStatus.checked_in, PgStayStatus.upcoming] },
       accessExpiresAt: { gt: now },
     },
   });
@@ -322,6 +339,28 @@ export async function checkoutStayPg(stayId: string): Promise<Stay | null> {
   const row = await prisma.stay.update({
     where: { id: stayId },
     data: { status: PgStayStatus.checked_out },
+  });
+  return toDomainStay(row);
+}
+
+export async function ensureStayAccessWindowPg(
+  stayId: string,
+  now = new Date(),
+): Promise<Stay | null> {
+  const current = await prisma.stay.findUnique({ where: { id: stayId } });
+  if (!current) return null;
+  if (current.status !== PgStayStatus.checked_in) return toDomainStay(current);
+  if (current.accessExpiresAt > now && current.checkOut >= now) {
+    return toDomainStay(current);
+  }
+  const checkOut = new Date(now);
+  checkOut.setDate(checkOut.getDate() + 2);
+  checkOut.setHours(11, 0, 0, 0);
+  const accessExpiresAt = new Date(checkOut);
+  accessExpiresAt.setDate(accessExpiresAt.getDate() + 1);
+  const row = await prisma.stay.update({
+    where: { id: stayId },
+    data: { checkOut, accessExpiresAt },
   });
   return toDomainStay(row);
 }
